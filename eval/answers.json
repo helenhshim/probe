@@ -1,0 +1,77 @@
+{
+  "_note": "Made-up answers for the follow-up eval (T4). No real people, companies or stories. Each answer has exactly one weak probed part (known_gap); every probed part above it in probe_order (approach, result, own_decision, tradeoff, clarity) is written to be clearly strong, so a correct interviewer following its priority rule should probe known_gap first. Delivery parts (headline, structure, length) vary freely because they are never probed live.",
+  "answers": [
+    {
+      "id": "a01",
+      "question_id": "conflict_decision",
+      "known_gap": "approach",
+      "answer": "So the short version: I replaced our free trial with a discounted paid first month, my team pushed back hard, and paid conversion went from 4 percent to 7 percent in one quarter. This was at a home workout app. Most of the team wanted to keep the 14-day free trial because it drove sign-ups, and they were worried a paywall up front would kill growth. I decided to drop it anyway, because trial users who never paid were generating about 60 percent of our support tickets and almost none of our revenue. I sat down with the two engineers and the designer who disagreed most, heard them out, and agreed we'd check the numbers every week and roll back if revenue per visitor fell. Then we reworked onboarding and the pricing page and got it live. The tradeoff was real: top-of-funnel sign-ups dropped about 40 percent, and I accepted that because each visitor was worth more and support load fell by roughly a third. After the first month the people who had disagreed were the ones presenting the weekly numbers, which is how I knew the team was on board."
+    },
+    {
+      "id": "a02",
+      "question_id": "ambiguous_problem",
+      "known_gap": "result",
+      "answer": "I took over a problem nobody owned: restaurant partners on our food delivery app kept getting menu prices out of sync with their in-store prices, and both the partner team and the catalog team thought it was the other team's job. I decided to own it myself, because customers were complaining and no one was going to pick it up. First I looked at where the mismatches came from. Most came from partners editing prices in their point-of-sale system and never touching our dashboard. There were two options: build a nightly sync with the three biggest point-of-sale systems, or add reminder emails asking partners to update our dashboard. I chose the sync, because reminders depend on busy restaurant owners doing extra work, and the sync fixes it without them doing anything. The engineers built the connector for the largest system first so we could learn before doing the other two. The tradeoff was that partners on smaller systems got nothing for a while, and I accepted that because the three big systems covered most of the partners with the problem. In the end it went pretty well and the partner team was happy with it."
+    },
+    {
+      "id": "a03",
+      "question_id": "prioritization",
+      "known_gap": "own_decision",
+      "answer": "We had to choose between finishing offline mode for our note-taking app and rebuilding search, and we could only staff one that quarter. We went with search. The reason: search was used in about 70 percent of sessions, and it was the top complaint in reviews, while offline mode was requested loudly but by a small group of heavy travelers. The team looked at two ways to fix search, tuning the existing keyword index or moving to a new index that understood typos and partial words. We picked the new index, because tuning would only fix exact-match cases, and most failed searches in our logs were typos. We gave up offline mode for at least two quarters, and we knew we'd lose some of those travelers to a competitor. We explained that in a short note to the users who had asked for it, with a rough date. Search satisfaction in our in-app survey went from 3.1 to 4.2 out of 5, and searches that ended with no result clicked dropped by half, which we tied directly to the typo handling."
+    },
+    {
+      "id": "a04",
+      "question_id": "data_changed_mind",
+      "known_gap": "tradeoff",
+      "answer": "Data changed my mind about adding a social feed to our language learning app: I was sure it would boost retention, the test said no, and I decided to kill it and invest in streak reminders instead, which lifted week-four retention by 5 points. I believed learners would come back to see friends' progress. I ran a two-week test with 10 percent of new users getting the feed. Retention for that group was flat, and the session recordings showed people scrolling the feed instead of doing lessons, so lesson completion actually dipped. I looked at what retained users had in common, and the strongest signal was finishing a lesson on three days in the first week. So I decided to stop the feed work and put the team on smarter streak reminders, timed to when each learner usually practiced. I picked that over a points system, because points would reward any activity, and the data said lesson completion was the habit that mattered. Week-four retention went from 22 to 27 percent for users who got the timed reminders, and lesson completion per user rose too."
+    },
+    {
+      "id": "a05",
+      "question_id": "failed_launch",
+      "known_gap": "clarity",
+      "answer": "I launched a new checkout for our ticketing marketplace and it missed: conversion fell 8 percent in the first week, and I rolled it back and relaunched a month later at plus 3 percent. The miss was mine. I shipped it at 100 percent instead of ramping, because I was confident from the usability sessions. What broke was that the new flow fired the PSP tokenization before the SCA step, so for EU cards with 3DS2 the challenge iframe hit a CSP block and the auth soft-declined. I decided to roll back the same day, instead of hot-fixing forward, because every hour cost real sales. Then we moved tokenization behind the SCA handshake, whitelisted the ACS domains, and I put the relaunch behind a 5 percent ramp with a decline-rate guardrail. The tradeoff was delaying the new checkout by a month and losing the momentum we'd built with marketing, which I accepted because a broken payment flow costs trust you don't get back. The relaunch landed at plus 3 percent conversion over the old flow, and I've ramped every launch since."
+    },
+    {
+      "id": "a06",
+      "question_id": "influence_without_authority",
+      "known_gap": "approach",
+      "answer": "I got our platform team to build shared address autocomplete for us, even though it wasn't on their roadmap, and it cut failed deliveries on our grocery app by 18 percent. Bad addresses were our biggest cause of failed deliveries, and every failed delivery cost us the order plus a refund. The platform team owned all the address services and had a full quarter planned. I decided this was worth pushing on, because fixing it in our own app alone would leave the other two apps with the same problem. I worked it with their lead and got it onto their plan. The tradeoff I made was giving up one of my own engineers to work on their team for six weeks, which slowed our own roadmap, and I accepted that because the fix would last longer if the owners of address data built it. Failed deliveries dropped 18 percent in the first two months, and the other two apps adopted it after us."
+    },
+    {
+      "id": "a07",
+      "question_id": "technical_tradeoff",
+      "known_gap": "own_decision",
+      "answer": "We had to decide with the engineers whether to build real-time sync for our shared shopping list app or keep the simple refresh-on-open model. The team went with a middle path: sync on open plus push updates only when someone in the household checks off an item. Full real-time sync would have meant a persistent connection on every phone, which drains battery and would have taken about three months to build safely. Refresh-on-open was cheap but caused the main complaint, two people buying the same thing at the store. The push-on-checkoff approach covered that exact case, because the duplicate purchase only happens when one person checks something off while the other is shopping. It took five weeks. The team gave up live editing of item names and quantities, so if someone changes 'milk' to 'oat milk' the other phone sees it on the next open, and they accepted that because those edits were rare in the logs. Duplicate-purchase complaints dropped by about 80 percent the month after it shipped."
+    },
+    {
+      "id": "a08",
+      "question_id": "technical_tradeoff",
+      "known_gap": "clarity",
+      "answer": "I made the call to move our photo-sharing app's feed from fan-out on write to a hybrid with fan-out on read for high-follower accounts, and p99 feed latency went from 1.8 seconds to 400 milliseconds. The problem was that every post from a big account wrote to millions of timelines, so the write queue backed up and feeds went stale. We looked at three options: keep fan-out on write and add more workers, switch everything to fan-out on read, or go hybrid. I chose hybrid, because full fan-out on read would have spiked read QPS and blown our cache hit rate, while more workers just moved the backlog. Above a follower threshold we skip the write path and merge those posts at read time from a hot shard. The tradeoff was more complexity in the read path and a second code path to maintain, which I accepted because the stale-feed incidents were driving churn. After the change, p99 dropped to 400 milliseconds and stale-feed tickets went to near zero."
+    },
+    {
+      "id": "a09",
+      "question_id": "prioritization",
+      "known_gap": "result",
+      "answer": "I had to choose between launching our job board's employer analytics dashboard and fixing the application flow for job seekers on mobile, and I chose the mobile flow. I decided that because mobile was most of our applicant traffic, and the flow had a step where people had to upload a resume file, which most phones make painful. The analytics dashboard was something our sales team wanted to help close bigger employers. I compared two ways to fix the mobile flow: let people apply with a saved profile instead of a file, or add a cloud-drive picker for the upload. I chose the saved profile, because a picker still needs the person to have a resume file somewhere on their phone, and many didn't. The tradeoff was telling sales the dashboard would slip a quarter, which I knew would cost us at least a couple of big deals, and I accepted that because applicants are what employers pay us for in the first place. I explained it to the sales lead with the traffic numbers. The new flow got good feedback and things improved."
+    },
+    {
+      "id": "a10",
+      "question_id": "ambiguous_problem",
+      "known_gap": "own_decision",
+      "answer": "Our travel booking app had hotel cancellation refunds taking up to 30 days, and nobody owned it: support blamed the payments team, payments said the hotel partners were slow to confirm. We picked it up as a team. The first step was mapping every refund from the last quarter, which showed most delays came from hotels that confirmed cancellations by email instead of through our partner tool. There were two ways forward: chase the hotels to use the partner tool, or refund customers up front once the cancellation was inside the free-cancellation window, and settle with the hotel later. The team went with refunding up front, because chasing hundreds of hotels would take a year and customers would still wait in the meantime. It meant taking on the risk of paying out refunds that a hotel later disputed, and the team accepted that because disputes were under 2 percent of cancellations in the data. Average refund time went from 30 days to 2, and refund-related support contacts fell by about 60 percent within six weeks."
+    },
+    {
+      "id": "a11",
+      "question_id": "failed_launch",
+      "known_gap": "approach",
+      "answer": "I launched a 'reorder your last meal' button on our meal-kit app, and it flopped: only 2 percent of users tapped it in the first month against a goal of 15 percent. Looking back, the miss was mine. I'd assumed people want to repeat meals, and I never checked that against how people actually used the app. When I dug in, I found most customers deliberately pick something new each week; variety was the reason they subscribed. So I decided to pull the button and turned the idea around into something that played to variety, and it worked out. The tradeoff was dropping work we'd already spent six weeks building and admitting to leadership that my bet was wrong, which I accepted because leaving a dead button on the home screen took space from things people did use. The replacement got about 20 percent of weekly users engaging with it, and average meals picked per order went up from 3.1 to 3.4. What I learned was to test the assumption before building the feature."
+    },
+    {
+      "id": "a12",
+      "question_id": "influence_without_authority",
+      "known_gap": "tradeoff",
+      "answer": "I got our data team to add event tracking for our podcast app's sleep timer, which wasn't on their plan, and it led to a change that raised listening time by 12 percent. We suspected the sleep timer was cutting episodes off early and hurting completion, but we had no events for it, and the data team owned all tracking. Their goal for the quarter was cleaning up the event catalog, so instead of asking for a favor I decided to frame it as part of their goal: I showed them the timer was one of the biggest untracked features, and I offered to write the event spec myself so their work was mostly review. I chose that over escalating to my director, because escalation would have gotten a yes but a grudging one. They shipped the events in two weeks. The data showed half of timer users fell asleep before it fired and lost their place, so I decided to add a 'resume where you dozed off' feature, and listening time for timer users rose 12 percent the month after."
+    }
+  ]
+}
