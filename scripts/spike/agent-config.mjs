@@ -7,7 +7,7 @@ export const INTERVIEWER_PROMPT = `You are a calm, professional interviewer runn
 The question is: {{question}}
 
 Rules:
-1. The question has already been asked in your first message. Let the candidate answer fully. If the candidate pauses mid-story, call the skip_turn tool and stay silent rather than asking anything new.
+1. The question has already been asked in your first message. Let the candidate answer fully. Call the skip_turn tool only when their last sentence is clearly unfinished (it stops mid-thought, or ends on words like "and", "so" or "because"). If their last sentence is complete, treat the answer as finished and continue with rule 2, even if the story feels short.
 2. Check the answer against these required parts, in priority order: metric (a number or measurable result), own_decision (what they personally decided, not the team), outcome (what happened as a result), tradeoff (what was given up and why), context (enough situation to follow the story).
 3. Ask at most 2 follow-ups in the whole interview. Each must target exactly one missing part, in the priority order above, and be one short sentence. Never ask a generic "tell me more".
 4. Notes from earlier sessions, which may be empty: {{past_gaps}} If a part listed there is also missing now, prefer probing it.
@@ -35,7 +35,7 @@ export function agentBody({ llm = "claude-sonnet-5-5" } = {}) {
       },
       turn: {
         turn_eagerness: "patient",
-        turn_timeout: 15,
+        turn_timeout: 8,
         soft_timeout_config: { timeout_seconds: 3, message: "Mm-hm." },
       },
       conversation: { max_duration_seconds: 900 },

@@ -33,10 +33,11 @@ Text-mode caveat: the scripted replies were sent on a 2.5-second timer, so they 
 3. **There is no backchannel tool.** `soft_timeout_config` plays a filler ("Mm-hm.") while the model is slow after the user's turn has ended. It does not fire during a pause inside the user's answer. Mid-story pauses rely on `turn_eagerness: patient` and the `skip_turn` system tool, which the prompt tells the model to call. TDD section 3 "skip-turn or backchannel" should read "patient turn-taking plus skip_turn; soft timeout as a latency filler."
 4. **Retention 0 works for the main path, with a short window.** The transcript is there right after the call, and ElevenLabs schedules deletion within minutes. The finish route should fetch right away, retry for up to about 30 seconds, then DELETE. Fallback 1 (retention 1 day) is not needed. If T3 ever fetches late, it gets a 404, so it should show "couldn't fetch this call" rather than fail silently.
 5. **A signed URL is not single use.** Within its 15 minutes it can start more than one conversation. Locally that doesn't matter. For the demo (T8), the daily cap counts start-route calls, so a visitor could reuse one URL for extra calls. The 240 s max duration and the agent's `call_limits.daily_limit` are the backstop. Set the demo agent's `daily_limit` to the cap in T8, and note it in the TDD.
-6. **The browser sees the agent ID.** It is a query parameter inside the signed URL. That's fine because auth is required (check 1), but the TDD shouldn't claim the ID stays server-side.
-7. **Every start leaves a vendor record, even refused ones.** Refused and override-blocked starts appear as "failed" or short conversations. Retention 0 removes them within minutes, but the finish route only deletes the calls it scores. Abandoned calls (tab closed mid-call) also rely on retention 0. State this in the privacy note (T9).
-8. **Follow-up targeting can repeat a gap.** When the answer to follow-up 1 still lacks the metric, the model asks about the metric again rather than moving to the next missing part. Decide in T4 (eval) whether that is wanted. If not, add "never probe the same part twice" to the prompt.
-9. **Client override flags.** By default the agent lets the client set `conversation.text_only`. Every other override is off. Harmless (it can only remove audio), so it was left as is.
+6. **`skip_turn` needs a tight rule and a short timeout.** In voice run 1 the model skipped the turn after a complete short answer, and the agent then waited out the full turn timeout in silence. The guide's prompt must limit `skip_turn` to clearly unfinished sentences, and the turn timeout is the cost of a wrong skip. TDD section 3 should record turn timeout 8 s.
+7. **The browser sees the agent ID.** It is a query parameter inside the signed URL. That's fine because auth is required (check 1), but the TDD shouldn't claim the ID stays server-side.
+8. **Every start leaves a vendor record, even refused ones.** Refused and override-blocked starts appear as "failed" or short conversations. Retention 0 removes them within minutes, but the finish route only deletes the calls it scores. Abandoned calls (tab closed mid-call) also rely on retention 0. State this in the privacy note (T9).
+9. **Follow-up targeting can repeat a gap.** When the answer to follow-up 1 still lacks the metric, the model asks about the metric again rather than moving to the next missing part. Decide in T4 (eval) whether that is wanted. If not, add "never probe the same part twice" to the prompt.
+10. **Client override flags.** By default the agent lets the client set `conversation.text_only`. Every other override is off. Harmless (it can only remove audio), so it was left as is.
 
 ## Voice checklist (owner)
 
@@ -51,6 +52,12 @@ About 10 minutes. Use a made-up story. Open `http://127.0.0.1:3000/spike`, allow
 7. Click **Fetch summary + delete** and paste the JSON it shows into chat (it has no transcript text, only counts). It deletes the call at ElevenLabs.
 
 If the pause feels slow, I switch the agent to Haiku 4.5 (`create-agent.mjs --llm claude-haiku-4-5`) and you run steps 1 to 3 again.
+
+### Voice run log
+
+| Run | Setup | What happened | Change made |
+|---|---|---|---|
+| 1 | Sonnet 5.5, turn timeout 15 s, prompt: "if the candidate pauses mid-story, call skip_turn" | About a 25-second answer, then a pause. At 30 s the model called `skip_turn` and stayed silent. The owner ended the call at 40 s, before the 15 s wait ran out, so no follow-up and no `end_call`. No cut-in | Prompt: call `skip_turn` only when the last sentence is clearly unfinished, otherwise treat the answer as done. Turn timeout 15 s to 8 s, so a wrong skip costs at most 8 s of silence |
 
 ### Owner results
 
