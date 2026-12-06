@@ -11,7 +11,8 @@
     "privacy-check": "scripts/privacy-check.sh --all",
     "prepare": "git config core.hooksPath .githooks || true",
     "test": "vitest run",
-    "print-prompts": "tsx scripts/print-prompts.mts"
+    "print-prompts": "tsx scripts/print-prompts.mts",
+    "eval": "tsx --env-file-if-exists=.env.local scripts/eval.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
