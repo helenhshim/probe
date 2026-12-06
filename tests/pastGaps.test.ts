@@ -24,7 +24,7 @@ describe("pastGaps", () => {
     const history = [makeRecord({ id: "a", gaps: ["tradeoff", "result"] })];
     expect(pastGaps(history).gaps).toEqual(["result", "tradeoff"]);
     expect(interviewerPastGaps(history, label)).toBe(
-      "Last session, these were missing: a measurable result linked to the action and the tradeoff they made.",
+      "Last session, these were missing: a measurable result linked to the action; the tradeoff they made.",
     );
   });
 
@@ -36,7 +36,7 @@ describe("pastGaps", () => {
     ];
     expect(pastGaps(history)).toEqual({ sessions: 3, gaps: ["approach", "result"] });
     expect(interviewerPastGaps(history, label)).toBe(
-      "Recurring in 2 or more of the last 3 sessions: how they solved it and why over the alternatives and a measurable result linked to the action.",
+      "Recurring in 2 or more of the last 3 sessions: how they solved it and why over the alternatives; a measurable result linked to the action.",
     );
   });
 

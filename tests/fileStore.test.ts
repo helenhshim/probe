@@ -64,13 +64,26 @@ describe("FileStore", () => {
     expect(await onDisk()).toEqual(["new"]);
   });
 
-  it("leaves invalid records out of list()", async () => {
+  it("leaves invalid records out of list() but keeps them on disk", async () => {
     await fs.mkdir(join(dir, "nested"), { recursive: true });
     const bad = { ...makeRecord({ id: "bad" }), person_names: ["Dana Whitfield"] };
-    const oldGap = makeRecord({ id: "old-gap" });
-    (oldGap.answers[0].gaps as string[]) = ["front_loading"];
-    await fs.writeFile(path, JSON.stringify({ version: 1, sessions: [makeRecord({ id: "ok" }), bad, oldGap, 42] }));
+    const oldSchema = makeRecord({ id: "old-schema" });
+    (oldSchema.answers[0].gaps as string[]) = ["front_loading"];
+    await fs.writeFile(path, JSON.stringify({ version: 1, sessions: [makeRecord({ id: "ok" }), bad, oldSchema, 42] }));
     expect((await store().list()).map((r) => r.session.id)).toEqual(["ok"]);
+    await store().save(makeRecord({ id: "new" }));
+    const raw = JSON.parse(await fs.readFile(path, "utf8")).sessions;
+    expect(raw).toHaveLength(5); // ok, new, plus the 3 invalid entries untouched
+    expect(raw).toContainEqual(oldSchema);
+  });
+
+  it("still prunes invalid records once they are older than 90 days", async () => {
+    await fs.mkdir(join(dir, "nested"), { recursive: true });
+    const oldSchema = makeRecord({ id: "old-schema", createdAt: daysAgo(100) });
+    (oldSchema.answers[0].gaps as string[]) = ["front_loading"];
+    await fs.writeFile(path, JSON.stringify({ version: 1, sessions: [makeRecord({ id: "ok" }), oldSchema] }));
+    await store().list();
+    expect(await onDisk()).toEqual(["ok"]);
   });
 
   it("refuses to save an invalid record", async () => {

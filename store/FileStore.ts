@@ -27,7 +27,9 @@ export class CorruptHistoryError extends Error {
  * - The folder is created with mode 0700 and the file with 0600.
  * - Every read drops records older than 90 days and rewrites the file, so pruned
  *   records are gone from disk, not just hidden.
- * - Records that fail validation are left out of list() and dropped on the next write.
+ * - Records that fail validation (for example after a schema change) are left out of list()
+ *   but kept on disk as they are, so a schema change never deletes history. They are still
+ *   removed once older than 90 days, and by clear().
  * - A file that isn't valid JSON throws CorruptHistoryError and is never overwritten.
  */
 export class FileStore implements HistoryStore {
@@ -40,8 +42,8 @@ export class FileStore implements HistoryStore {
 
   list(): Promise<SessionRecord[]> {
     return this.serial(async () => {
-      const { kept, changed } = await this.readPruned();
-      if (changed) await this.write(kept);
+      const { kept, invalid, changed } = await this.readPruned();
+      if (changed) await this.write(kept, invalid);
       return [...kept].sort((a, b) => Date.parse(b.session.created_at) - Date.parse(a.session.created_at));
     });
   }
@@ -49,15 +51,15 @@ export class FileStore implements HistoryStore {
   async save(record: SessionRecord): Promise<void> {
     const valid = SessionRecord.parse(record);
     await this.serial(async () => {
-      const { kept } = await this.readPruned();
-      await this.write([...kept.filter((r) => r.session.id !== valid.session.id), valid]);
+      const { kept, invalid } = await this.readPruned();
+      await this.write([...kept.filter((r) => r.session.id !== valid.session.id), valid], invalid);
     });
   }
 
   remove(id: string): Promise<void> {
     return this.serial(async () => {
-      const { kept } = await this.readPruned();
-      await this.write(kept.filter((r) => r.session.id !== id));
+      const { kept, invalid } = await this.readPruned();
+      await this.write(kept.filter((r) => r.session.id !== id), invalid);
     });
   }
 
@@ -91,22 +93,30 @@ export class FileStore implements HistoryStore {
     return sessions;
   }
 
-  private async readPruned(): Promise<{ kept: SessionRecord[]; changed: boolean }> {
+  private async readPruned(): Promise<{ kept: SessionRecord[]; invalid: unknown[]; changed: boolean }> {
     const raw = await this.readRaw();
     const cutoff = this.now().getTime() - RETENTION_DAYS * DAY_MS;
     const kept: SessionRecord[] = [];
+    const invalid: unknown[] = [];
+    let pruned = 0;
     for (const entry of raw) {
       const parsed = SessionRecord.safeParse(entry);
-      if (parsed.success && Date.parse(parsed.data.session.created_at) >= cutoff) kept.push(parsed.data);
+      const createdAt = parsed.success
+        ? parsed.data.session.created_at
+        : (entry as { session?: { created_at?: unknown } } | null)?.session?.created_at;
+      const time = typeof createdAt === "string" ? Date.parse(createdAt) : NaN;
+      if (time < cutoff) pruned += 1;
+      else if (parsed.success) kept.push(parsed.data);
+      else invalid.push(entry);
     }
-    return { kept, changed: kept.length !== raw.length };
+    return { kept, invalid, changed: pruned > 0 };
   }
 
-  private async write(sessions: SessionRecord[]): Promise<void> {
+  private async write(sessions: SessionRecord[], invalid: unknown[] = []): Promise<void> {
     const dir = dirname(this.path);
     await fs.mkdir(dir, { recursive: true, mode: 0o700 });
     const tmp = join(dir, `.history.${process.pid}.${randomBytes(6).toString("hex")}.tmp`);
-    const body: FileShape = { version: 1, sessions };
+    const body: FileShape = { version: 1, sessions: [...sessions, ...invalid] };
     try {
       await fs.writeFile(tmp, JSON.stringify(body, null, 2) + "\n", { mode: 0o600, flag: "wx" });
       await fs.rename(tmp, this.path);

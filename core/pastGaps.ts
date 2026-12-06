@@ -34,9 +34,9 @@ export function pastGaps(history: SessionRecord[]): PastGaps {
   return { sessions: recent.length, gaps: ORDER.filter((g) => (counts.get(g) ?? 0) >= min) };
 }
 
+/** Semicolons, because the labels themselves contain "and". */
 function list(labels: string[]): string {
-  if (labels.length <= 1) return labels.join("");
-  return `${labels.slice(0, -1).join(", ")} and ${labels[labels.length - 1]}`;
+  return labels.join("; ");
 }
 
 /**
