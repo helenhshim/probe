@@ -3,8 +3,18 @@
 For each answer, read the answer, then label follow-ups A and B in `eval/hand_labels.csv`.
 Do this before opening `results.md`, `results.csv` or `runs/`: they say which follow-up came from where.
 
-- `label`: `targets_gap` if the follow-up asks about a part this answer is actually weak or missing on; `generic` if it asks about something the answer already covers well, or would fit almost any answer.
-- `gap`: the part it asks about: approach, result, own_decision, tradeoff or clarity (blank if none).
+Fill `label` (`targets_gap` or `generic`) and `gap` (approach, result, own_decision, tradeoff, clarity, or blank for none) for each row. These are the exact rules the judge was given:
+
+- "gap": the part above that the follow-up asks the candidate to add or explain, or null if it asks about none of them.
+- "label": "targets_gap" if that part is actually weak or missing in this answer, so the follow-up would draw out something the answer lacks. "generic" if it asks about a part the answer already covers well, asks about no part, or would fit almost any answer without pointing at a real hole in this one.
+
+The parts a follow-up can probe:
+
+- clarity: Explains the concept so someone outside their team or domain can follow it. Plain words, little jargon. Strong looks like: Plain words throughout; any key term is explained in a phrase.
+- approach: The approach they chose, why it beat the alternatives, and the key technical or product details. Strong looks like: Explains how they solved it, names at least one alternative and why theirs was better.
+- result: A measurable outcome, ideally a number, and a clear link between their action and the result. Strong looks like: Names a number or concrete outcome and ties it to what they did.
+- own_decision: What they personally decided, as opposed to what the team did. Strong looks like: Clearly says what they decided ("I decided", "I chose") and why.
+- tradeoff: What they gave up or what risk they accepted, and why. Strong looks like: Names what they gave up or the risk they took, and why it was worth it.
 
 ## a01
 

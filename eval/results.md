@@ -72,5 +72,6 @@ Waiting for hand labels in `eval/grading_labels.csv`.
 - Only the first follow-up is tested. Spike finding 9 (a second follow-up repeating the same gap) is handled by rule 2 of the prompt ("Never ask about the same gap twice"), kept as is, and not measured here.
 - The judge is the same model family as the interviewer. Adaptive follow-ups quote the answer and fixed probes don't, so the judge's blindness to the source is weak.
 - "Generic" includes "would fit almost any answer", so a stock fixed probe rarely counts as targeting a gap even when it happens to ask about the missing part. That favors adaptive.
+- The follow-up hand labels are not fully blind: before labeling, the labeler saw run 1's judge totals and a short discussion of a02, a04 and a12 (the caveats in "Reading run 1"). The grading labels were done without seeing any model grades.
 - 12 answers, each written with one clear gap, is a small and easy set. Real answers often have several gaps.
 - Grading agreement is against one person's labels on 10 answers (n=10 per criterion), so per-criterion rates move a lot with one disagreement.

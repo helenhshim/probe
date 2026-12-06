@@ -133,19 +133,27 @@ export type JudgeItem = z.infer<typeof JudgeItem>;
 export const JudgeOutput = z.object({ A: JudgeItem, B: JudgeItem });
 export type JudgeOutput = z.infer<typeof JudgeOutput>;
 
-export function judgeSystemPrompt(guide: Guide): string {
-  const parts = guide.required_parts
+/** How "gap" and "label" are defined. The judge prompt and the hand-label sheet both use this text. */
+export const LABEL_RULES = `- "gap": the part above that the follow-up asks the candidate to add or explain, or null if it asks about none of them.
+- "label": "targets_gap" if that part is actually weak or missing in this answer, so the follow-up would draw out something the answer lacks. "generic" if it asks about a part the answer already covers well, asks about no part, or would fit almost any answer without pointing at a real hole in this one.`;
+
+/** The probed parts as the judge sees them. Also shown on the hand-label sheet. */
+export function probedPartsText(guide: Guide): string {
+  return guide.required_parts
     .filter((p) => (PROBED_GAP_IDS as readonly string[]).includes(p.id))
     .map((p) => `- ${p.id}: ${p.description} Strong looks like: ${p.strong}`)
     .join("\n");
+}
+
+export function judgeSystemPrompt(guide: Guide): string {
+  const parts = probedPartsText(guide);
   return `You review follow-up questions from mock behavioral interviews for product manager candidates. You see the question, the candidate's main answer, and two candidate follow-up questions, A and B. They come from different sources, in random order. Judge each one on its own; neither is known to be better.
 
 The parts of an answer a follow-up can probe:
 ${parts}
 
 For each follow-up, A and B:
-- "gap": the part above that the follow-up asks the candidate to add or explain, or null if it asks about none of them.
-- "label": "targets_gap" if that part is actually weak or missing in this answer, so the follow-up would draw out something the answer lacks. "generic" if it asks about a part the answer already covers well, asks about no part, or would fit almost any answer without pointing at a real hole in this one.
+${LABEL_RULES}
 - "why": one plain sentence.`;
 }
 
