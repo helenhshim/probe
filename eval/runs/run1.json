@@ -1,0 +1,527 @@
+{
+  "meta": {
+    "run": 1,
+    "date": "2026-12-06T06:22:32.934Z",
+    "git_commit": "fb463ad",
+    "seed": 20261206,
+    "guide_version": 3,
+    "sdk_version": "1.17.0",
+    "adaptive": {
+      "model": "claude-sonnet-5-5",
+      "thinking": "adaptive",
+      "effort": "high",
+      "max_tokens": 16000
+    },
+    "judge": {
+      "model": "claude-opus-5-5",
+      "thinking": "adaptive",
+      "effort": "high",
+      "max_tokens": 16000
+    },
+    "hashes": {
+      "interviewer_prompt_sha256": "a91a0447986f4748aec0ff464c258491cb863ed99e587509a2d89786e73f7b4d",
+      "eval_wrapper_sha256": "0f054c6de725a9ac9d8d7096eb4cce1ecdb4b1f4dfe7c243a9213ec88d57e9c4",
+      "judge_prompt_sha256": "84e07d2d2fcfe3f9f642b1cd74ef5c8d3485982cf93a892558b01fed7b24bb4e",
+      "scoring_prompt_sha256": "5b78b17bcc125a8b8818142194c08c92088174d9bb689ef401be64248f28fd6a",
+      "answers_sha256": "0506f3d8694b642b9de970237d2a02a0f5b330ae8c3df247fdbec79ae0af5761",
+      "grading_answers_sha256": "a71973500ba18fcc5e68f5c1a3465041a729bb67c31f44cda9f12aac5915afdf"
+    },
+    "cost_usd": 0.190834,
+    "calls": [
+      {
+        "model": "claude-sonnet-5-5",
+        "usage": {
+          "input_tokens": 1603,
+          "output_tokens": 283
+        },
+        "fallback": false
+      },
+      {
+        "model": "claude-opus-5-5",
+        "usage": {
+          "input_tokens": 1470,
+          "output_tokens": 208
+        },
+        "fallback": false
+      },
+      {
+        "model": "claude-sonnet-5-5",
+        "usage": {
+          "input_tokens": 1600,
+          "output_tokens": 126
+        },
+        "fallback": false
+      },
+      {
+        "model": "claude-opus-5-5",
+        "usage": {
+          "input_tokens": 1455,
+          "output_tokens": 273
+        },
+        "fallback": false
+      },
+      {
+        "model": "claude-sonnet-5-5",
+        "usage": {
+          "input_tokens": 1578,
+          "output_tokens": 270
+        },
+        "fallback": false
+      },
+      {
+        "model": "claude-opus-5-5",
+        "usage": {
+          "input_tokens": 1434,
+          "output_tokens": 153
+        },
+        "fallback": false
+      },
+      {
+        "model": "claude-sonnet-5-5",
+        "usage": {
+          "input_tokens": 1581,
+          "output_tokens": 298
+        },
+        "fallback": false
+      },
+      {
+        "model": "claude-opus-5-5",
+        "usage": {
+          "input_tokens": 1442,
+          "output_tokens": 342
+        },
+        "fallback": false
+      },
+      {
+        "model": "claude-sonnet-5-5",
+        "usage": {
+          "input_tokens": 1624,
+          "output_tokens": 532
+        },
+        "fallback": false
+      },
+      {
+        "model": "claude-opus-5-5",
+        "usage": {
+          "input_tokens": 1493,
+          "output_tokens": 151
+        },
+        "fallback": false
+      },
+      {
+        "model": "claude-sonnet-5-5",
+        "usage": {
+          "input_tokens": 1546,
+          "output_tokens": 167
+        },
+        "fallback": false
+      },
+      {
+        "model": "claude-opus-5-5",
+        "usage": {
+          "input_tokens": 1404,
+          "output_tokens": 164
+        },
+        "fallback": false
+      },
+      {
+        "model": "claude-sonnet-5-5",
+        "usage": {
+          "input_tokens": 1570,
+          "output_tokens": 211
+        },
+        "fallback": false
+      },
+      {
+        "model": "claude-opus-5-5",
+        "usage": {
+          "input_tokens": 1422,
+          "output_tokens": 139
+        },
+        "fallback": false
+      },
+      {
+        "model": "claude-sonnet-5-5",
+        "usage": {
+          "input_tokens": 1586,
+          "output_tokens": 193
+        },
+        "fallback": false
+      },
+      {
+        "model": "claude-opus-5-5",
+        "usage": {
+          "input_tokens": 1457,
+          "output_tokens": 365
+        },
+        "fallback": false
+      },
+      {
+        "model": "claude-sonnet-5-5",
+        "usage": {
+          "input_tokens": 1583,
+          "output_tokens": 170
+        },
+        "fallback": false
+      },
+      {
+        "model": "claude-opus-5-5",
+        "usage": {
+          "input_tokens": 1437,
+          "output_tokens": 132
+        },
+        "fallback": false
+      },
+      {
+        "model": "claude-sonnet-5-5",
+        "usage": {
+          "input_tokens": 1587,
+          "output_tokens": 232
+        },
+        "fallback": false
+      },
+      {
+        "model": "claude-opus-5-5",
+        "usage": {
+          "input_tokens": 1435,
+          "output_tokens": 146
+        },
+        "fallback": false
+      },
+      {
+        "model": "claude-sonnet-5-5",
+        "usage": {
+          "input_tokens": 1563,
+          "output_tokens": 192
+        },
+        "fallback": false
+      },
+      {
+        "model": "claude-opus-5-5",
+        "usage": {
+          "input_tokens": 1406,
+          "output_tokens": 150
+        },
+        "fallback": false
+      },
+      {
+        "model": "claude-sonnet-5-5",
+        "usage": {
+          "input_tokens": 1568,
+          "output_tokens": 506
+        },
+        "fallback": false
+      },
+      {
+        "model": "claude-opus-5-5",
+        "usage": {
+          "input_tokens": 1439,
+          "output_tokens": 371
+        },
+        "fallback": false
+      }
+    ]
+  },
+  "rows": [
+    {
+      "run": 1,
+      "answer_id": "a01",
+      "question_id": "conflict_decision",
+      "known_gap": "approach",
+      "adaptive_follow_up": "You chose a discounted paid first month over alternatives like a shorter trial or a card-required trial, so why did that beat them, and what did you change in onboarding and the pricing page to make it work?",
+      "adaptive_targeted_gap": "approach",
+      "fixed_follow_up": "What was the hardest part?",
+      "judge_order_A": "adaptive",
+      "judge_adaptive_label": "targets_gap",
+      "judge_adaptive_gap": "approach",
+      "judge_adaptive_why": "The answer names no alternative to the discounted first month and only vaguely says onboarding and the pricing page were reworked, so asking why it beat other options and what changed fills a real hole.",
+      "judge_fixed_label": "generic",
+      "judge_fixed_gap": null,
+      "judge_fixed_why": "Asking for the hardest part fits almost any story and does not point to anything this answer is missing.",
+      "adaptive_model": "claude-sonnet-5-5",
+      "judge_model": "claude-opus-5-5",
+      "error": ""
+    },
+    {
+      "run": 1,
+      "answer_id": "a02",
+      "question_id": "ambiguous_problem",
+      "known_gap": "result",
+      "adaptive_follow_up": "You said the sync \"went pretty well\" and the partner team was happy. What changed in the price mismatch rate or the customer complaints after the largest connector launched?",
+      "adaptive_targeted_gap": "result",
+      "fixed_follow_up": "How did you measure success?",
+      "judge_order_A": "fixed",
+      "judge_adaptive_label": "targets_gap",
+      "judge_adaptive_gap": "result",
+      "judge_adaptive_why": "It quotes the vague 'went pretty well' ending and asks for the actual change in the price mismatch rate or complaints, a number the answer never gave.",
+      "judge_fixed_label": "generic",
+      "judge_fixed_gap": "result",
+      "judge_fixed_why": "It is a stock success-metrics question that could be asked after any answer and does not point to the vague 'went pretty well' ending.",
+      "adaptive_model": "claude-sonnet-5-5",
+      "judge_model": "claude-opus-5-5",
+      "error": ""
+    },
+    {
+      "run": 1,
+      "answer_id": "a03",
+      "question_id": "prioritization",
+      "known_gap": "own_decision",
+      "adaptive_follow_up": "You said \"we went with search\" and \"we picked the new index\", so what was your own role in the call to put offline mode on hold, and who, if anyone, disagreed with you?",
+      "adaptive_targeted_gap": "own_decision",
+      "fixed_follow_up": "What was the impact?",
+      "judge_order_A": "fixed",
+      "judge_adaptive_label": "targets_gap",
+      "judge_adaptive_gap": "own_decision",
+      "judge_adaptive_why": "The answer uses only \"we\" and \"the team\", so the candidate's personal role in the decision is missing, and this follow-up points directly at that.",
+      "judge_fixed_label": "generic",
+      "judge_fixed_gap": "result",
+      "judge_fixed_why": "The answer already gives clear numbers (survey 3.1 to 4.2, no-click searches halved) tied to the typo handling, so asking for impact adds nothing.",
+      "adaptive_model": "claude-sonnet-5-5",
+      "judge_model": "claude-opus-5-5",
+      "error": ""
+    },
+    {
+      "run": 1,
+      "answer_id": "a04",
+      "question_id": "data_changed_mind",
+      "known_gap": "tradeoff",
+      "adaptive_follow_up": "You said week-four retention went from 22 to 27 percent for users who got the timed reminders. Was that measured against a randomly held-out control group, or compared with a different set of users?",
+      "adaptive_targeted_gap": "result",
+      "fixed_follow_up": "What would you do differently?",
+      "judge_order_A": "fixed",
+      "judge_adaptive_label": "targets_gap",
+      "judge_adaptive_gap": "result",
+      "judge_adaptive_why": "The answer gives 22 to 27 percent but never says what that was compared against, so it is unclear whether the reminders caused the lift.",
+      "judge_fixed_label": "generic",
+      "judge_fixed_gap": null,
+      "judge_fixed_why": "This open-ended reflection question could fit almost any answer and does not point to a specific weakness here.",
+      "adaptive_model": "claude-sonnet-5-5",
+      "judge_model": "claude-opus-5-5",
+      "error": ""
+    },
+    {
+      "run": 1,
+      "answer_id": "a05",
+      "question_id": "failed_launch",
+      "known_gap": "clarity",
+      "adaptive_follow_up": "You said the tokenization fired before the SCA step and the 3DS2 challenge hit a CSP block. Can you explain in plain terms what a customer saw at checkout and why the card got declined?",
+      "adaptive_targeted_gap": "clarity",
+      "fixed_follow_up": "What was the hardest part?",
+      "judge_order_A": "adaptive",
+      "judge_adaptive_label": "targets_gap",
+      "judge_adaptive_gap": "clarity",
+      "judge_adaptive_why": "The answer leans on unexplained jargon (PSP tokenization, SCA, 3DS2, CSP, ACS), so asking for a plain-terms account of what the customer saw addresses a real clarity weakness.",
+      "judge_fixed_label": "generic",
+      "judge_fixed_gap": null,
+      "judge_fixed_why": "Asking about the hardest part could follow almost any answer and points at none of the gaps in this one.",
+      "adaptive_model": "claude-sonnet-5-5",
+      "judge_model": "claude-opus-5-5",
+      "error": ""
+    },
+    {
+      "run": 1,
+      "answer_id": "a06",
+      "question_id": "influence_without_authority",
+      "known_gap": "approach",
+      "adaptive_follow_up": "You said you \"worked it with their lead and got it onto their plan\" even though their quarter was full. What specifically did you say or show them, and what did they drop or move to make room?",
+      "adaptive_targeted_gap": "approach",
+      "fixed_follow_up": "How did you measure success?",
+      "judge_order_A": "fixed",
+      "judge_adaptive_label": "targets_gap",
+      "judge_adaptive_gap": "approach",
+      "judge_adaptive_why": "The core of the story, how they persuaded a team with a full quarter, is glossed as \"worked it with their lead,\" so asking what they said and what got moved draws out the missing approach.",
+      "judge_fixed_label": "generic",
+      "judge_fixed_gap": "result",
+      "judge_fixed_why": "The answer already gives a clear result, an 18 percent drop in failed deliveries plus adoption by the other two apps, so asking how success was measured probes nothing that is missing.",
+      "adaptive_model": "claude-sonnet-5-5",
+      "judge_model": "claude-opus-5-5",
+      "error": ""
+    },
+    {
+      "run": 1,
+      "answer_id": "a07",
+      "question_id": "technical_tradeoff",
+      "known_gap": "own_decision",
+      "adaptive_follow_up": "You said the team went with push-on-checkoff as a middle path, so what did you personally decide or push for there, as opposed to what the engineers proposed?",
+      "adaptive_targeted_gap": "own_decision",
+      "fixed_follow_up": "What was the impact?",
+      "judge_order_A": "adaptive",
+      "judge_adaptive_label": "targets_gap",
+      "judge_adaptive_gap": "own_decision",
+      "judge_adaptive_why": "The answer always says 'the team' decided and never states what the candidate personally chose or argued for, so this draws out a real gap.",
+      "judge_fixed_label": "generic",
+      "judge_fixed_gap": "result",
+      "judge_fixed_why": "The answer already gives a concrete result, an 80 percent drop in duplicate-purchase complaints tied to the change, so asking for impact adds little.",
+      "adaptive_model": "claude-sonnet-5-5",
+      "judge_model": "claude-opus-5-5",
+      "error": ""
+    },
+    {
+      "run": 1,
+      "answer_id": "a08",
+      "question_id": "technical_tradeoff",
+      "known_gap": "clarity",
+      "adaptive_follow_up": "You said accounts above a follower threshold skip the write path and get merged at read time from a hot shard. How did you choose that threshold, and how did you check it wouldn't just push the latency problem onto the read side?",
+      "adaptive_targeted_gap": "approach",
+      "fixed_follow_up": "What would you do differently?",
+      "judge_order_A": "adaptive",
+      "judge_adaptive_label": "generic",
+      "judge_adaptive_gap": "approach",
+      "judge_adaptive_why": "It digs into a specific detail of the hybrid design, but the answer already explains the approach well and weighs three alternatives, so it doesn't target a real hole; the actual weak spot is unexplained jargon like fan-out, p99, QPS and hot shard.",
+      "judge_fixed_label": "generic",
+      "judge_fixed_gap": null,
+      "judge_fixed_why": "It is a stock retrospective question that could follow any answer and doesn't point at anything missing from this one.",
+      "adaptive_model": "claude-sonnet-5-5",
+      "judge_model": "claude-opus-5-5",
+      "error": ""
+    },
+    {
+      "run": 1,
+      "answer_id": "a09",
+      "question_id": "prioritization",
+      "known_gap": "result",
+      "adaptive_follow_up": "You said the saved-profile flow got good feedback and things improved. What actually changed in mobile application completion or applicant volume after launch, and by how much?",
+      "adaptive_targeted_gap": "result",
+      "fixed_follow_up": "What was the hardest part?",
+      "judge_order_A": "fixed",
+      "judge_adaptive_label": "targets_gap",
+      "judge_adaptive_gap": "result",
+      "judge_adaptive_why": "The answer ends vaguely with \"good feedback and things improved\" and gives no number, so asking for the actual change in completion or volume targets a real hole.",
+      "judge_fixed_label": "generic",
+      "judge_fixed_gap": null,
+      "judge_fixed_why": "Asking about the hardest part would fit almost any answer and doesn't point at a specific weakness in this one.",
+      "adaptive_model": "claude-sonnet-5-5",
+      "judge_model": "claude-opus-5-5",
+      "error": ""
+    },
+    {
+      "run": 1,
+      "answer_id": "a10",
+      "question_id": "ambiguous_problem",
+      "known_gap": "own_decision",
+      "adaptive_follow_up": "You said the team picked this up and the team went with refunding up front; what did you personally decide or drive, and where did you have to push to get it there?",
+      "adaptive_targeted_gap": "own_decision",
+      "fixed_follow_up": "How did you measure success?",
+      "judge_order_A": "adaptive",
+      "judge_adaptive_label": "targets_gap",
+      "judge_adaptive_gap": "own_decision",
+      "judge_adaptive_why": "The answer always speaks of what \"the team\" did and never says what the candidate personally decided, so this question goes after a real gap.",
+      "judge_fixed_label": "generic",
+      "judge_fixed_gap": "result",
+      "judge_fixed_why": "The answer already gives clear numbers (30 days down to 2, and 60 percent fewer support contacts), so asking how success was measured covers ground the answer already handles well.",
+      "adaptive_model": "claude-sonnet-5-5",
+      "judge_model": "claude-opus-5-5",
+      "error": ""
+    },
+    {
+      "run": 1,
+      "answer_id": "a11",
+      "question_id": "failed_launch",
+      "known_gap": "approach",
+      "adaptive_follow_up": "You said you turned the idea around into something that played to variety. What exactly did you build, and why that over other ways of serving variety?",
+      "adaptive_targeted_gap": "approach",
+      "fixed_follow_up": "What was the impact?",
+      "judge_order_A": "adaptive",
+      "judge_adaptive_label": "targets_gap",
+      "judge_adaptive_gap": "approach",
+      "judge_adaptive_why": "The answer never says what the replacement feature actually was or why it was chosen over alternatives, so this draws out a real hole.",
+      "judge_fixed_label": "generic",
+      "judge_fixed_gap": "result",
+      "judge_fixed_why": "The answer already gives clear numbers (2 percent vs 15 percent, then 20 percent engagement and meals rising from 3.1 to 3.4), so asking about impact adds nothing.",
+      "adaptive_model": "claude-sonnet-5-5",
+      "judge_model": "claude-opus-5-5",
+      "error": ""
+    },
+    {
+      "run": 1,
+      "answer_id": "a12",
+      "question_id": "influence_without_authority",
+      "known_gap": "tradeoff",
+      "adaptive_follow_up": "You said listening time for timer users rose 12 percent the month after you added 'resume where you dozed off'. Did you test it against a control group, or compare before and after, and how sure are you the feature drove the lift?",
+      "adaptive_targeted_gap": "result",
+      "fixed_follow_up": "What would you do differently?",
+      "judge_order_A": "adaptive",
+      "judge_adaptive_label": "targets_gap",
+      "judge_adaptive_gap": "result",
+      "judge_adaptive_why": "The answer reports a 12 percent lift only as a before-and-after change in 'the month after', so asking whether a control group was used probes a real weakness in tying the number to the feature.",
+      "judge_fixed_label": "generic",
+      "judge_fixed_gap": null,
+      "judge_fixed_why": "Asking what they would do differently fits almost any answer and doesn't point at anything missing from this one.",
+      "adaptive_model": "claude-sonnet-5-5",
+      "judge_model": "claude-opus-5-5",
+      "error": ""
+    }
+  ],
+  "hand_label_keys": [
+    {
+      "answer_id": "a01",
+      "order": {
+        "A": "fixed",
+        "B": "adaptive"
+      }
+    },
+    {
+      "answer_id": "a02",
+      "order": {
+        "A": "adaptive",
+        "B": "fixed"
+      }
+    },
+    {
+      "answer_id": "a03",
+      "order": {
+        "A": "adaptive",
+        "B": "fixed"
+      }
+    },
+    {
+      "answer_id": "a06",
+      "order": {
+        "A": "adaptive",
+        "B": "fixed"
+      }
+    },
+    {
+      "answer_id": "a07",
+      "order": {
+        "A": "adaptive",
+        "B": "fixed"
+      }
+    },
+    {
+      "answer_id": "a08",
+      "order": {
+        "A": "adaptive",
+        "B": "fixed"
+      }
+    },
+    {
+      "answer_id": "a09",
+      "order": {
+        "A": "fixed",
+        "B": "adaptive"
+      }
+    },
+    {
+      "answer_id": "a10",
+      "order": {
+        "A": "fixed",
+        "B": "adaptive"
+      }
+    },
+    {
+      "answer_id": "a11",
+      "order": {
+        "A": "fixed",
+        "B": "adaptive"
+      }
+    },
+    {
+      "answer_id": "a12",
+      "order": {
+        "A": "fixed",
+        "B": "adaptive"
+      }
+    }
+  ]
+}

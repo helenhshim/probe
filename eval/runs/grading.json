@@ -1,0 +1,243 @@
+{
+  "meta": {
+    "date": "2026-12-06T06:23:39.352Z",
+    "git_commit": "fb463ad",
+    "seed": 20261206,
+    "guide_version": 3,
+    "sdk_version": "1.17.0",
+    "scoring_model": "claude-sonnet-5-5",
+    "hashes": {
+      "interviewer_prompt_sha256": "a91a0447986f4748aec0ff464c258491cb863ed99e587509a2d89786e73f7b4d",
+      "eval_wrapper_sha256": "0f054c6de725a9ac9d8d7096eb4cce1ecdb4b1f4dfe7c243a9213ec88d57e9c4",
+      "judge_prompt_sha256": "84e07d2d2fcfe3f9f642b1cd74ef5c8d3485982cf93a892558b01fed7b24bb4e",
+      "scoring_prompt_sha256": "5b78b17bcc125a8b8818142194c08c92088174d9bb689ef401be64248f28fd6a",
+      "answers_sha256": "0506f3d8694b642b9de970237d2a02a0f5b330ae8c3df247fdbec79ae0af5761",
+      "grading_answers_sha256": "a71973500ba18fcc5e68f5c1a3465041a729bb67c31f44cda9f12aac5915afdf"
+    },
+    "cost_usd": 0.15172200000000002,
+    "calls": [
+      {
+        "model": "claude-sonnet-5-5",
+        "usage": {
+          "input_tokens": 3391,
+          "output_tokens": 824
+        },
+        "fallback": false
+      },
+      {
+        "model": "claude-sonnet-5-5",
+        "usage": {
+          "input_tokens": 3280,
+          "output_tokens": 779
+        },
+        "fallback": false
+      },
+      {
+        "model": "claude-sonnet-5-5",
+        "usage": {
+          "input_tokens": 3479,
+          "output_tokens": 888
+        },
+        "fallback": false
+      },
+      {
+        "model": "claude-sonnet-5-5",
+        "usage": {
+          "input_tokens": 3326,
+          "output_tokens": 859
+        },
+        "fallback": false
+      },
+      {
+        "model": "claude-sonnet-5-5",
+        "usage": {
+          "input_tokens": 3336,
+          "output_tokens": 834
+        },
+        "fallback": false
+      },
+      {
+        "model": "claude-sonnet-5-5",
+        "usage": {
+          "input_tokens": 3383,
+          "output_tokens": 933
+        },
+        "fallback": false
+      },
+      {
+        "model": "claude-sonnet-5-5",
+        "usage": {
+          "input_tokens": 3211,
+          "output_tokens": 779
+        },
+        "fallback": false
+      },
+      {
+        "model": "claude-sonnet-5-5",
+        "usage": {
+          "input_tokens": 3431,
+          "output_tokens": 877
+        },
+        "fallback": false
+      },
+      {
+        "model": "claude-sonnet-5-5",
+        "usage": {
+          "input_tokens": 3249,
+          "output_tokens": 814
+        },
+        "fallback": false
+      },
+      {
+        "model": "claude-sonnet-5-5",
+        "usage": {
+          "input_tokens": 3450,
+          "output_tokens": 878
+        },
+        "fallback": false
+      }
+    ]
+  },
+  "rows": [
+    {
+      "answer_id": "g01",
+      "model": "claude-sonnet-5-5",
+      "error": "",
+      "levels": {
+        "headline": "strong",
+        "clarity": "strong",
+        "structure": "strong",
+        "approach": "strong",
+        "result": "strong",
+        "own_decision": "strong",
+        "tradeoff": "strong"
+      }
+    },
+    {
+      "answer_id": "g02",
+      "model": "claude-sonnet-5-5",
+      "error": "",
+      "levels": {
+        "headline": "missing",
+        "clarity": "partial",
+        "structure": "partial",
+        "approach": "partial",
+        "result": "partial",
+        "own_decision": "missing",
+        "tradeoff": "missing"
+      }
+    },
+    {
+      "answer_id": "g03",
+      "model": "claude-sonnet-5-5",
+      "error": "",
+      "levels": {
+        "headline": "partial",
+        "clarity": "strong",
+        "structure": "partial",
+        "approach": "partial",
+        "result": "strong",
+        "own_decision": "strong",
+        "tradeoff": "strong"
+      }
+    },
+    {
+      "answer_id": "g04",
+      "model": "claude-sonnet-5-5",
+      "error": "",
+      "levels": {
+        "headline": "strong",
+        "clarity": "strong",
+        "structure": "partial",
+        "approach": "partial",
+        "result": "strong",
+        "own_decision": "partial",
+        "tradeoff": "strong"
+      }
+    },
+    {
+      "answer_id": "g05",
+      "model": "claude-sonnet-5-5",
+      "error": "",
+      "levels": {
+        "headline": "strong",
+        "clarity": "strong",
+        "structure": "strong",
+        "approach": "partial",
+        "result": "strong",
+        "own_decision": "strong",
+        "tradeoff": "missing"
+      }
+    },
+    {
+      "answer_id": "g06",
+      "model": "claude-sonnet-5-5",
+      "error": "",
+      "levels": {
+        "headline": "partial",
+        "clarity": "partial",
+        "structure": "strong",
+        "approach": "strong",
+        "result": "strong",
+        "own_decision": "strong",
+        "tradeoff": "strong"
+      }
+    },
+    {
+      "answer_id": "g07",
+      "model": "claude-sonnet-5-5",
+      "error": "",
+      "levels": {
+        "headline": "partial",
+        "clarity": "strong",
+        "structure": "partial",
+        "approach": "partial",
+        "result": "partial",
+        "own_decision": "partial",
+        "tradeoff": "partial"
+      }
+    },
+    {
+      "answer_id": "g08",
+      "model": "claude-sonnet-5-5",
+      "error": "",
+      "levels": {
+        "headline": "strong",
+        "clarity": "partial",
+        "structure": "partial",
+        "approach": "strong",
+        "result": "strong",
+        "own_decision": "strong",
+        "tradeoff": "strong"
+      }
+    },
+    {
+      "answer_id": "g09",
+      "model": "claude-sonnet-5-5",
+      "error": "",
+      "levels": {
+        "headline": "partial",
+        "clarity": "strong",
+        "structure": "partial",
+        "approach": "partial",
+        "result": "missing",
+        "own_decision": "strong",
+        "tradeoff": "partial"
+      }
+    },
+    {
+      "answer_id": "g10",
+      "model": "claude-sonnet-5-5",
+      "error": "",
+      "levels": {
+        "headline": "partial",
+        "clarity": "strong",
+        "structure": "strong",
+        "approach": "strong",
+        "result": "strong",
+        "own_decision": "strong",
+        "tradeoff": "partial"
+      }
+    }
+  ]
+}

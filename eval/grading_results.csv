@@ -1,0 +1,11 @@
+answer_id,headline,clarity,structure,approach,result,own_decision,tradeoff,model,error
+g01,strong,strong,strong,strong,strong,strong,strong,claude-sonnet-5-5,
+g02,missing,partial,partial,partial,partial,missing,missing,claude-sonnet-5-5,
+g03,partial,strong,partial,partial,strong,strong,strong,claude-sonnet-5-5,
+g04,strong,strong,partial,partial,strong,partial,strong,claude-sonnet-5-5,
+g05,strong,strong,strong,partial,strong,strong,missing,claude-sonnet-5-5,
+g06,partial,partial,strong,strong,strong,strong,strong,claude-sonnet-5-5,
+g07,partial,strong,partial,partial,partial,partial,partial,claude-sonnet-5-5,
+g08,strong,partial,partial,strong,strong,strong,strong,claude-sonnet-5-5,
+g09,partial,strong,partial,partial,missing,strong,partial,claude-sonnet-5-5,
+g10,partial,strong,strong,strong,strong,strong,partial,claude-sonnet-5-5,

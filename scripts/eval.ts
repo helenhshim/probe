@@ -516,6 +516,9 @@ function report(): void {
     );
   }
   if (!runs.length) md.push("No follow-up runs yet.", "");
+  // Hand-written reading of the runs, kept in a separate file so the generated tables stay generated.
+  const notes = join(EVAL_DIR, "notes.md");
+  if (existsSync(notes)) md.push(readFileSync(notes, "utf8").trim(), "");
 
   // the owner's follow-up labels against the judge (run 1).
   md.push("## Judge agreement with hand labels (run 1)", "");
@@ -575,6 +578,7 @@ function report(): void {
     "- Runs in text, not live voice. The live agent's LLM settings sit inside ElevenLabs and aren't visible, so the text run can't be shown to match the live interviewer exactly.",
     "- Only the first follow-up is tested. Spike finding 9 (a second follow-up repeating the same gap) is handled by rule 2 of the prompt (\"Never ask about the same gap twice\"), kept as is, and not measured here.",
     "- The judge is the same model family as the interviewer. Adaptive follow-ups quote the answer and fixed probes don't, so the judge's blindness to the source is weak.",
+    "- \"Generic\" includes \"would fit almost any answer\", so a stock fixed probe rarely counts as targeting a gap even when it happens to ask about the missing part. That favors adaptive.",
     "- 12 answers, each written with one clear gap, is a small and easy set. Real answers often have several gaps.",
     "- Grading agreement is against one person's labels on 10 answers (n=10 per criterion), so per-criterion rates move a lot with one disagreement.",
     "",
