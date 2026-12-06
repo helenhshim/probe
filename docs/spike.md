@@ -21,7 +21,7 @@ Automated run: 2026-12-05, `run.mjs` against the local agent on `claude-sonnet-5
 | 5 | `end_call` fires after the 2nd follow-up | automated (text), then voice | **Pass in text**; voice _pending_ | Order: question, answer, follow-up 1, answer, follow-up 2, answer, thanks + `end_call`. Termination reason "end_call tool was called." |
 | 6 | A 2-minute spoken answer is not cut off | voice | _pending_ | |
 | 7 | Skip-turn on a mid-story pause | voice | _pending_ | |
-| 8 | Sonnet 5.5 pause feels natural (else Haiku 4.5, logged) | voice | _pending_ | |
+| 8 | Sonnet 5.5 pause feels natural (else Haiku 4.5, logged) | voice | **Pass** | Run 2: about 2 s from the end of speech to the follow-up, judged natural. Staying on Sonnet 5.5 |
 | 9 | `sendUserMessage` exists and works mid-call | SDK types + automated + voice | **Exists**; live typing _pending_ | In `@elevenlabs/react` 1.25.1 `useConversation()`. The automated run sends the same `user_message` event the SDK uses, and the agent answered each one (transcript `source_medium: text`) |
 
 Text-mode caveat: the scripted replies were sent on a 2.5-second timer, so they interrupted the agent's audio 4 times. Turn order was checked by hand from the transcript. Both follow-ups probed the metric, because the made-up answers never gave a number and `past_gaps` named the metric. That follows the prompt, but see finding 7.
@@ -59,7 +59,7 @@ If the pause feels slow, I switch the agent to Haiku 4.5 (`create-agent.mjs --ll
 | Run | Setup | What happened | Change made |
 |---|---|---|---|
 | 1 | Sonnet 5.5, turn timeout 15 s, prompt: "if the candidate pauses mid-story, call skip_turn" | About a 25-second answer, then a pause. At 30 s the model called `skip_turn` and stayed silent. The owner ended the call at 40 s, before the 15 s wait ran out, so no follow-up and no `end_call`. No cut-in | Prompt: call `skip_turn` only when the last sentence is clearly unfinished, otherwise treat the answer as done. Turn timeout 15 s to 8 s, so a wrong skip costs at most 8 s of silence |
-| prompt v2 | Sonnet 5.5, turn timeout 5 s (owner's choice). Prompt rewritten to PM behavioral criteria: one-beat headline, easy to follow, problem then action then result, about 2 minutes. Follow-ups go after content gaps in this order: approach and technical detail, result, own decision, tradeoff, clarity. Never the same gap twice. Delivery is judged after the call, not during it | _next voice run_ | |
+| prompt v2 | Sonnet 5.5, turn timeout 5 s (owner's choice). Prompt rewritten to PM behavioral criteria: one-beat headline, easy to follow, problem then action then result, about 2 minutes. Follow-ups go after content gaps in this order: approach and technical detail, result, own decision, tradeoff, clarity. Never the same gap twice. Delivery is judged after the call, not during it | Run 2 (owner): follow-ups were high quality. The interviewer came in about 2 s after the owner stopped talking, which felt reasonable. Transcript lines appeared faster than in run 1. No cut-in reported. The owner ended the call, so `end_call` wasn't reached. The answer was shorter than 2 minutes, and typing wasn't tried | Decision: keep Sonnet 5.5. A 2 s gap feels natural, so no Haiku 4.5 switch |
 
 ### Owner results
 
