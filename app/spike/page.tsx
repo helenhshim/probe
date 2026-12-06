@@ -35,7 +35,17 @@ function Spike() {
     const r = await fetch("/api/spike/start", { method: "POST" });
     if (!r.ok) return setErr(`start failed: ${r.status}`);
     const { signedUrl, question, pastGaps } = await r.json();
-    await navigator.mediaDevices.getUserMedia({ audio: true });
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((t) => t.stop());
+    } catch (e) {
+      const name = e instanceof DOMException ? e.name : "Error";
+      return setErr(
+        name === "NotAllowedError"
+          ? "Microphone blocked. Allow the mic for 127.0.0.1 in the browser (lock icon in the address bar), and for the browser app in macOS System Settings > Privacy & Security > Microphone. Then reload."
+          : `Microphone error: ${name}`,
+      );
+    }
     t0.current = Date.now();
     conv.startSession({ signedUrl, dynamicVariables: { question, past_gaps: pastGaps } });
   }
