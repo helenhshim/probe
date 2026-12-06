@@ -1,14 +1,14 @@
 // T1 spike: create (or update) the local agent from agent-config.mjs.
 // Usage: node --env-file=.env.local scripts/spike/create-agent.mjs [--llm claude-haiku-4-5]
 // Writes ELEVENLABS_LOCAL_AGENT_ID into .env.local on first create. Never prints keys or the ID.
-import { appendFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { agentBody } from "./agent-config.mjs";
 
 const key = process.env.ELEVENLABS_API_KEY;
 if (!key) throw new Error("ELEVENLABS_API_KEY missing from .env.local");
 const llmArg = process.argv.indexOf("--llm");
 const body = agentBody(llmArg > 0 ? { llm: process.argv[llmArg + 1] } : {});
-const id = process.env.ELEVENLABS_LOCAL_AGENT_ID;
+const id = process.env.ELEVENLABS_LOCAL_AGENT_ID || undefined;
 const base = "https://api.elevenlabs.io/v1/convai/agents";
 const res = await fetch(id ? `${base}/${id}` : `${base}/create`, {
   method: id ? "PATCH" : "POST",
@@ -19,7 +19,9 @@ const text = await res.text();
 if (!res.ok) { console.error(`HTTP ${res.status}`, text.slice(0, 2000)); process.exit(1); }
 if (!id) {
   const { agent_id } = JSON.parse(text);
-  appendFileSync(".env.local", `\nELEVENLABS_LOCAL_AGENT_ID=${agent_id}\n`);
+  const env = readFileSync(".env.local", "utf8");
+  const line = `ELEVENLABS_LOCAL_AGENT_ID=${agent_id}`;
+  writeFileSync(".env.local", /^ELEVENLABS_LOCAL_AGENT_ID=.*$/m.test(env) ? env.replace(/^ELEVENLABS_LOCAL_AGENT_ID=.*$/m, line) : `${env.trimEnd()}\n${line}\n`);
   console.log("created; agent ID written to .env.local");
 } else {
   console.log("updated existing agent");

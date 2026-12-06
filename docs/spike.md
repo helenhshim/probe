@@ -8,27 +8,35 @@ How it was run:
 
 ## Results
 
+Automated run: 2026-12-05, `run.mjs` against the local agent on `claude-sonnet-5-5`.
+
 | # | Check | How | Result | Notes |
 |---|---|---|---|---|
-| 1 | Start with the agent ID only (no signed URL) fails | automated, A | _pending_ | |
-| 2 | Dynamic variables (`question`, `past_gaps`) arrive with a signed URL | automated, B | _pending_ | |
-| 2b | One signed URL starting a second call | automated, C | _pending_ | |
-| 2c | Client prompt override refused | automated, D | _pending_ | |
-| 3 | Transcript GET works with retention 0 | automated, E | _pending_ | |
-| 4 | DELETE conversation works (GET after returns 404) | automated, E | _pending_ | |
-| 5 | `end_call` fires after the 2nd follow-up | automated (text), then voice | _pending_ | |
+| 1 | Start with the agent ID only (no signed URL) fails | automated, A | **Pass** | Socket opens, then closes with code 3000 "This agent requires authorization to access." No agent turn. It still leaves a "failed" conversation record at ElevenLabs |
+| 2 | Dynamic variables (`question`, `past_gaps`) arrive with a signed URL | automated, B | **Pass** | First message contained the question verbatim; both variables echoed back in the stored conversation |
+| 2b | One signed URL starting a second call | automated, C | **Reusable** | The same signed URL started a second conversation (got an ID and the first message). Not single use within its 15-minute window. See finding 5 |
+| 2c | Client prompt override refused | automated, D | **Pass** | Closed with code 1008 "Override for field 'first_message' is not allowed by config." Also leaves a conversation record |
+| 3 | Transcript GET works with retention 0 | automated, E | **Pass** | `status: done` on the first poll right after the call, full transcript (role, message, time). Audio flags false. ElevenLabs had already scheduled deletion within minutes of the call |
+| 4 | DELETE conversation works | automated, E | **Pass** | `DELETE /v1/convai/conversations/{id}` returns 204 with an empty body; GET afterwards returns 404 |
+| 5 | `end_call` fires after the 2nd follow-up | automated (text), then voice | **Pass in text**; voice _pending_ | Order: question, answer, follow-up 1, answer, follow-up 2, answer, thanks + `end_call`. Termination reason "end_call tool was called." |
 | 6 | A 2-minute spoken answer is not cut off | voice | _pending_ | |
 | 7 | Skip-turn on a mid-story pause | voice | _pending_ | |
 | 8 | Sonnet 5.5 pause feels natural (else Haiku 4.5, logged) | voice | _pending_ | |
-| 9 | `sendUserMessage` exists and works mid-call | SDK types + voice | Exists in `@elevenlabs/react` 1.25.1 `useConversation()` as `sendUserMessage(text)`; live behavior _pending_ | |
+| 9 | `sendUserMessage` exists and works mid-call | SDK types + automated + voice | **Exists**; live typing _pending_ | In `@elevenlabs/react` 1.25.1 `useConversation()`. The automated run sends the same `user_message` event the SDK uses, and the agent answered each one (transcript `source_medium: text`) |
+
+Text-mode caveat: the scripted replies were sent on a 2.5-second timer, so they interrupted the agent's audio 4 times. Turn order was checked by hand from the transcript. Both follow-ups probed the metric, because the made-up answers never gave a number and `past_gaps` named the metric. That follows the prompt, but see finding 7.
 
 ## Findings that change the TDD (T2 onward)
 
 1. **React SDK v1 needs a provider.** `useConversation()` must sit inside `<ConversationProvider>`. `startSession()` returns nothing; the conversation ID comes from `onConnect({ conversationId })` or `getId()`. TDD section 1 says `useConversation` only.
 2. **Signed URL means WebSocket.** In the SDK types a `signedUrl` session is WebSocket only. WebRTC needs a conversation token from `GET /v1/convai/conversation/token`, which also returns the conversation ID. Phase 1 stays on signed URL plus WebSocket.
 3. **There is no backchannel tool.** `soft_timeout_config` plays a filler ("Mm-hm.") while the model is slow after the user's turn has ended. It does not fire during a pause inside the user's answer. Mid-story pauses rely on `turn_eagerness: patient` and the `skip_turn` system tool, which the prompt tells the model to call. TDD section 3 "skip-turn or backchannel" should read "patient turn-taking plus skip_turn; soft timeout as a latency filler."
-4. **`retention_days: 0`** is not documented anywhere on the conversation pages; the result of check 3 decides between the TDD's main path and fallback 1.
-5. _More from the runs below._
+4. **Retention 0 works for the main path, with a short window.** The transcript is there right after the call, and ElevenLabs schedules deletion within minutes. The finish route should fetch right away, retry for up to about 30 seconds, then DELETE. Fallback 1 (retention 1 day) is not needed. If T3 ever fetches late, it gets a 404, so it should show "couldn't fetch this call" rather than fail silently.
+5. **A signed URL is not single use.** Within its 15 minutes it can start more than one conversation. Locally that doesn't matter. For the demo (T8), the daily cap counts start-route calls, so a visitor could reuse one URL for extra calls. The 240 s max duration and the agent's `call_limits.daily_limit` are the backstop. Set the demo agent's `daily_limit` to the cap in T8, and note it in the TDD.
+6. **The browser sees the agent ID.** It is a query parameter inside the signed URL. That's fine because auth is required (check 1), but the TDD shouldn't claim the ID stays server-side.
+7. **Every start leaves a vendor record, even refused ones.** Refused and override-blocked starts appear as "failed" or short conversations. Retention 0 removes them within minutes, but the finish route only deletes the calls it scores. Abandoned calls (tab closed mid-call) also rely on retention 0. State this in the privacy note (T9).
+8. **Follow-up targeting can repeat a gap.** When the answer to follow-up 1 still lacks the metric, the model asks about the metric again rather than moving to the next missing part. Decide in T4 (eval) whether that is wanted. If not, add "never probe the same part twice" to the prompt.
+9. **Client override flags.** By default the agent lets the client set `conversation.text_only`. Every other override is off. Harmless (it can only remove audio), so it was left as is.
 
 ## Voice checklist (owner)
 

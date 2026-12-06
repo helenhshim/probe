@@ -127,4 +127,12 @@ if (evB.conversationId) {
   results.E_delete = { deleteStatus: del.status, deleteBody: (await del.text()).slice(0, 200), getAfterDeleteStatus: after.status };
 }
 
+// F. Cleanup: refused and reused starts also leave conversation records. Delete everything for this agent.
+{
+  const r = await (await fetch(`${API}/conversations?agent_id=${AGENT}&page_size=100`, { headers: H })).json();
+  const ids = (r.conversations ?? []).map((c) => c.conversation_id);
+  for (const id of ids) await fetch(`${API}/conversations/${id}`, { method: "DELETE", headers: H });
+  results.F_cleanup = { deleted: ids.length };
+}
+
 console.log(JSON.stringify(results, null, 2));
