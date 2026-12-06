@@ -24,6 +24,7 @@ function Spike() {
     },
     onMessage: (m) => setLines((l) => [...l, { role: m.role, text: m.message, at: sec() }]),
     onAgentToolResponse: (t) => setTools((x) => [...x, `${t.tool_name} at ${sec()}s`]),
+    onInterruption: () => setTools((x) => [...x, `interruption at ${sec()}s`]),
     onError: (message) => setErr(String(message)),
   });
 
@@ -96,7 +97,7 @@ function Spike() {
           </li>
         ))}
       </ol>
-      <h2>Tool calls</h2>
+      <h2>Tool calls and interruptions</h2>
       <p>{tools.length ? tools.join(", ") : "none yet"}</p>
       <h2>After the call</h2>
       <pre style={{ whiteSpace: "pre-wrap" }}>{result ? JSON.stringify(result, null, 2) : "End the call, then click Fetch summary + delete."}</pre>
