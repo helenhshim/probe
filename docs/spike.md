@@ -38,6 +38,7 @@ Text-mode caveat: the scripted replies were sent on a 2.5-second timer, so they 
 8. **Every start leaves a vendor record, even refused ones.** Refused and override-blocked starts appear as "failed" or short conversations. Retention 0 removes them within minutes, but the finish route only deletes the calls it scores. Abandoned calls (tab closed mid-call) also rely on retention 0. State this in the privacy note (T9).
 9. **Follow-up targeting can repeat a gap.** When the answer to follow-up 1 still lacks the metric, the model asks about the metric again rather than moving to the next missing part. Decide in T4 (eval) whether that is wanted. If not, add "never probe the same part twice" to the prompt.
 10. **Client override flags.** By default the agent lets the client set `conversation.text_only`. Every other override is off. Harmless (it can only remove audio), so it was left as is.
+11. **The rubric changed to PM behavioral criteria.** The guide's `required_parts` (TDD section 4) and the record's `gaps` (section 8) should become: headline (answer up front in one beat), clarity, structure (problem, action, result in order), length (about 2 minutes), approach (how, and why over alternatives), result (measurable, linked to the action), own_decision, tradeoff. The interviewer only probes content gaps (approach, result, own_decision, tradeoff, clarity). Headline, structure and length are scored after the call. This supersedes the metric-first follow-up order.
 
 ## Voice checklist (owner)
 
@@ -58,6 +59,7 @@ If the pause feels slow, I switch the agent to Haiku 4.5 (`create-agent.mjs --ll
 | Run | Setup | What happened | Change made |
 |---|---|---|---|
 | 1 | Sonnet 5.5, turn timeout 15 s, prompt: "if the candidate pauses mid-story, call skip_turn" | About a 25-second answer, then a pause. At 30 s the model called `skip_turn` and stayed silent. The owner ended the call at 40 s, before the 15 s wait ran out, so no follow-up and no `end_call`. No cut-in | Prompt: call `skip_turn` only when the last sentence is clearly unfinished, otherwise treat the answer as done. Turn timeout 15 s to 8 s, so a wrong skip costs at most 8 s of silence |
+| prompt v2 | Sonnet 5.5, turn timeout 5 s (owner's choice). Prompt rewritten to PM behavioral criteria: one-beat headline, easy to follow, problem then action then result, about 2 minutes. Follow-ups go after content gaps in this order: approach and technical detail, result, own decision, tradeoff, clarity. Never the same gap twice. Delivery is judged after the call, not during it | _next voice run_ | |
 
 ### Owner results
 

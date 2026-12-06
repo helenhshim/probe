@@ -13,7 +13,7 @@ Created and updated through the API by `scripts/spike/create-agent.mjs` from `sc
 | Prompt variables | `{{question}}`, `{{past_gaps}}` | both passed from the start route | read back |
 | System tools | `conversation_config.agent.prompt.built_in_tools` | `end_call`, `skip_turn` | read back |
 | Turn eagerness | `conversation_config.turn.turn_eagerness` | `patient` | read back |
-| Turn timeout | `conversation_config.turn.turn_timeout` | 8 s (was 15 s; changed after voice run 1, see spike.md) | read back |
+| Turn timeout | `conversation_config.turn.turn_timeout` | 5 s (15 s at first, then 8 s after voice run 1, then 5 s set by the owner) | read back |
 | Soft timeout (filler while the model is slow) | `conversation_config.turn.soft_timeout_config` | 3 s, "Mm-hm." | read back |
 | Max duration | `conversation_config.conversation.max_duration_seconds` | 900 | read back |
 | Auth required | `platform_settings.auth.enable_auth` | true | read back |
