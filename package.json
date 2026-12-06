@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "privacy-check": "scripts/privacy-check.sh --all",
     "prepare": "git config core.hooksPath .githooks || true",
-    "test": "vitest run"
+    "test": "vitest run",
+    "print-prompts": "tsx scripts/print-prompts.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
@@ -25,6 +26,7 @@
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   }

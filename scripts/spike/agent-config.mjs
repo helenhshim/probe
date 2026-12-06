@@ -1,5 +1,6 @@
 // T1 spike: local agent settings (TDD section 3). Shared by create-agent.mjs.
-// Throwaway: T2+ renders the prompt from guides/behavioral.yaml instead.
+// Throwaway spike copy. The live source is guides/behavioral.yaml: run `npm run print-prompts` to see the exact
+// agent text. A test (tests/guide.test.ts) pins this file's prompt and first message to the guide.
 export const LOCAL_AGENT_NAME = "vmi-local";
 
 export const INTERVIEWER_PROMPT = `You are an experienced product manager interviewer running one behavioral question. You are calm, direct and curious about how the candidate actually solved the problem.

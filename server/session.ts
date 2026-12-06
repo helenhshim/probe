@@ -1,0 +1,166 @@
+// Start and finish logic for a session (TDD sections 6 and 7). Plain functions with injected
+// dependencies, so tests run without the network. The route files only wrap these.
+import { randomUUID } from "node:crypto";
+import { gapLabel, pickQuestion, type Guide } from "../core/guide";
+import { compareGaps, interviewerPastGaps, scoringPastGaps, type GapTrend } from "../core/pastGaps";
+import { parseSensitiveTerms } from "../core/redact";
+import { buildRecord, scoreTranscript, transcriptForScoring, type ScoreClient } from "../core/score";
+import type { GapId, SessionRecord } from "../core/schema";
+import { CorruptHistoryError } from "../store/FileStore";
+import type { HistoryStore } from "../store/HistoryStore";
+import {
+  deleteConversation,
+  fetchConversation,
+  getSignedUrl,
+  mapTranscript,
+  VendorError,
+  type Fetch,
+} from "./elevenlabs";
+
+export const MAX_CALL_AGE_SEC = 30 * 60;
+export const INTERVIEWER_MODEL = "claude-sonnet-5-5";
+
+export type Deps = {
+  env: Record<string, string | undefined>;
+  guide: Guide;
+  store: HistoryStore;
+  fetch: Fetch;
+  sleep: (ms: number) => Promise<void>;
+  now: () => Date;
+  scoreClient: () => ScoreClient;
+};
+
+export type Reply = { status: number; body: unknown };
+const err = (status: number, message: string, extra: object = {}): Reply => ({ status, body: { error: message, ...extra } });
+
+/** Mode comes from the server only. Anything but exactly "local" is treated as demo. */
+export function appMode(env: Deps["env"]): "local" | "demo" {
+  return env.APP_MODE === "local" ? "local" : "demo";
+}
+
+function agentFor(env: Deps["env"]): string | undefined {
+  return appMode(env) === "local" ? env.ELEVENLABS_LOCAL_AGENT_ID : env.ELEVENLABS_DEMO_AGENT_ID;
+}
+
+export async function startSession(d: Deps): Promise<Reply> {
+  const key = d.env.ELEVENLABS_API_KEY;
+  const agent = agentFor(d.env);
+  if (!key || !agent) return err(500, "The ElevenLabs key or agent ID is missing from .env.local.");
+  try {
+    const history = await d.store.list();
+    const question = pickQuestion(d.guide, appMode(d.env), history);
+    const pastGaps = interviewerPastGaps(history, (g) => gapLabel(d.guide, g));
+    const signedUrl = await getSignedUrl(d.fetch, key, agent);
+    return { status: 200, body: { signedUrl, question: question.text, pastGaps, baseline: history.length === 0 } };
+  } catch (e) {
+    return failure(e);
+  }
+}
+
+export type FinishBody = {
+  record: SessionRecord;
+  baseline: boolean;
+  trends: Partial<Record<GapId, GapTrend>>;
+  vendorDeleted: boolean;
+};
+
+export async function finishSession(d: Deps, input: unknown): Promise<Reply> {
+  const conversationId = (input as { conversationId?: unknown } | null)?.conversationId;
+  if (typeof conversationId !== "string" || !/^[\w-]{4,128}$/.test(conversationId)) {
+    return err(400, "A valid conversationId is required.");
+  }
+  const key = d.env.ELEVENLABS_API_KEY;
+  const agent = agentFor(d.env);
+  if (!key || !agent) return err(500, "The ElevenLabs key or agent ID is missing from .env.local.");
+
+  let conv;
+  try {
+    conv = await fetchConversation(d.fetch, key, conversationId, { sleep: d.sleep });
+  } catch (e) {
+    return failure(e);
+  }
+
+  // Not our agent's call: refuse and leave it alone.
+  if (conv.agent_id !== agent) return err(403, "That call belongs to a different agent.");
+
+  // From here on it is our call, so it is deleted at ElevenLabs whatever happens next.
+  let vendorDeleted = false;
+  try {
+    const started = conv.metadata?.start_time_unix_secs;
+    if (typeof started === "number" && d.now().getTime() / 1000 - started > MAX_CALL_AGE_SEC) {
+      return err(409, "That call is more than 30 minutes old, so it isn't scored.");
+    }
+
+    // The question comes from what the server put in the call at start, never from the client.
+    const asked = conv.conversation_initiation_client_data?.dynamic_variables?.question;
+    const question = d.guide.questions.find((q) => q.text === asked);
+    if (!question) return err(422, "This call didn't start from a question in the guide, so it isn't scored.");
+
+    const turns = mapTranscript(conv.transcript);
+    if (!turns.some((t) => t.role === "candidate")) return err(422, "No answer was heard on this call, so there is nothing to score.");
+    const callEndSec = conv.metadata?.call_duration_secs ?? Math.max(...turns.map((t) => t.timeSec));
+    const sensitiveTerms = parseSensitiveTerms(d.env.SENSITIVE_TERMS);
+
+    const history = await d.store.list();
+    const scored = await scoreTranscript({
+      client: d.scoreClient(),
+      guide: d.guide,
+      question,
+      pastGapsText: scoringPastGaps(history, (g) => gapLabel(d.guide, g)),
+      redactedTranscript: transcriptForScoring(turns, sensitiveTerms),
+    });
+    if (!scored.ok) {
+      const message =
+        scored.error === "refusal"
+          ? "The grader declined to score this call, so nothing was saved."
+          : "The grader returned output we couldn't use, so nothing was saved.";
+      return err(422, message, { kind: scored.error, detail: scored.detail });
+    }
+
+    const record = buildRecord({
+      meta: {
+        id: randomUUID(),
+        created_at: d.now().toISOString(),
+        mode: appMode(d.env),
+        interviewer_model: INTERVIEWER_MODEL,
+      },
+      guide: d.guide,
+      question,
+      output: scored.output,
+      turns,
+      callEndSec,
+      sensitiveTerms,
+    });
+    if (appMode(d.env) === "local") await d.store.save(record);
+    const body: FinishBody = {
+      record,
+      baseline: history.length === 0,
+      trends: compareGaps(record, history),
+      vendorDeleted: false,
+    };
+    // Delete now, so the flag reflects the result. The finally block only covers early exits.
+    vendorDeleted = await deleteConversation(d.fetch, key, conversationId);
+    body.vendorDeleted = vendorDeleted;
+    return { status: 200, body };
+  } catch (e) {
+    return failure(e);
+  } finally {
+    if (!vendorDeleted) await deleteConversation(d.fetch, key, conversationId);
+  }
+}
+
+function failure(e: unknown): Reply {
+  if (e instanceof VendorError) {
+    if (e.kind === "not_found") return err(404, "Couldn't fetch this call. ElevenLabs no longer has it.");
+    if (e.kind === "failed") return err(422, "ElevenLabs marked this call as failed, so there is nothing to score.");
+    if (e.kind === "not_ended") return err(409, e.message);
+    return err(502, e.message);
+  }
+  if (e instanceof CorruptHistoryError) return err(500, e.message);
+  const name = e instanceof Error ? e.name : "Error";
+  return err(502, `Something failed while scoring (${name}). Check the server log.`);
+}
+
+export function historyEnabled(env: Deps["env"]): boolean {
+  return appMode(env) === "local";
+}
