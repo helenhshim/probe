@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pushback: user journey mock v3 (chat UI)</title>
+<meta name="description" content="Screen-by-screen mock of the voice mock interviewer as a chat UI with a gradient orb for voice states, in two build phases.">
+<style>
+:root{
+  --canvas:#f5f5f5; --canvas-soft:#fafafa; --card:#ffffff; --strong:#f0efed;
+  --ink:#0c0a09; --primary:#292524; --body:#4e4e4e; --muted:#777169; --muted-soft:#a8a29e;
+  --hair:#e7e5e4; --hair-strong:#d6d3d1;
+  --mint:#a7e5d3; --peach:#f4c5a8; --lav:#c8b8e0; --sky:#a8c8e8; --rose:#e8b8c4;
+  --ok:#16a34a; --ok-bg:#e9f6ee; --gap:#b45309; --gap-bg:#fdf1e4; --err:#dc2626;
+  --display:"Waldenburg","Helvetica Neue","Avenir Next",sans-serif;
+  --sans:"Inter",-apple-system,"Segoe UI","Helvetica Neue",sans-serif;
+  --mono:"SF Mono",Menlo,monospace;
+  --r-md:8px; --r-lg:12px; --r-xl:16px; --r-2xl:24px; --pill:9999px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:#e9e8e6;color:var(--ink);font:13.5px/1.5 var(--sans);letter-spacing:.1px;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.sr{position:absolute;left:-9999px}
+
+/* ===== page shell ===== */
+.page{display:grid;grid-template-columns:220px 1fr;max-width:1440px;margin:0 auto}
+.rail{position:sticky;top:0;height:100vh;padding:26px 16px;overflow:auto}
+.rail .t{font:300 22px/1 var(--display);letter-spacing:-.4px;margin:0 0 6px}
+.rail p{font-size:12px;color:var(--muted);margin:0 0 16px}
+.rail .g{font:600 10.5px var(--sans);letter-spacing:.9px;text-transform:uppercase;color:var(--muted);margin:14px 8px 4px}
+.rail a{display:flex;gap:10px;padding:5px 10px;border-radius:var(--pill);text-decoration:none;font-size:13px;color:var(--body)}
+.rail a span{color:var(--muted-soft);font-variant-numeric:tabular-nums;width:18px}
+.rail a:hover{background:#dcdad7;color:var(--ink)}
+main{padding:32px 36px 110px}
+.intro{max-width:700px;margin-bottom:34px}
+.intro h1{font:300 38px/1.08 var(--display);letter-spacing:-1px;margin:0 0 12px}
+.intro p{color:var(--body);margin:0 0 8px;font-size:14px}
+.phase{display:flex;align-items:baseline;gap:12px;margin:0 0 22px;padding-top:8px;border-top:1px solid #d6d3d1}
+.phase h2{font:300 26px/1.1 var(--display);letter-spacing:-.5px;margin:12px 0 0}
+.phase span{font-size:12.5px;color:var(--muted)}
+.step{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:26px;margin:0 0 60px;scroll-margin-top:20px}
+.step-head{grid-column:1/-1;display:flex;align-items:baseline;gap:12px;margin-bottom:-12px}
+.step-head .n{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.step-head h3{font:300 22px/1.15 var(--display);letter-spacing:-.4px;margin:0}
+.step-head .who{font-size:12.5px;color:var(--muted)}
+.note{font-size:12.5px;color:var(--body)}
+.note h4{font:600 10.5px var(--sans);letter-spacing:.9px;text-transform:uppercase;color:var(--muted);margin:4px 0 6px}
+.note ul{margin:0 0 14px;padding-left:16px}
+.note li{margin-bottom:5px}
+.note code,.build code{font:11.5px var(--mono);background:var(--strong);padding:1px 5px;border-radius:4px}
+
+/* browser frame */
+.browser{background:var(--canvas);border-radius:var(--r-xl);overflow:hidden;box-shadow:0 0 0 1px var(--hair),0 24px 50px -30px rgba(41,37,36,.4)}
+.chrome{display:flex;align-items:center;gap:12px;height:34px;padding:0 14px;background:#fbfbfa;border-bottom:1px solid var(--hair)}
+.lights{display:flex;gap:6px}.lights i{width:9px;height:9px;border-radius:50%;background:#d6d3d1;display:block}
+.url{flex:1;max-width:420px;height:22px;border-radius:var(--pill);background:var(--strong);font:11.5px/22px var(--sans);color:var(--muted);padding:0 12px}
+
+/* ===== ORB: first-version pastel design ===== */
+.orb-wrap{position:relative;width:var(--size,200px);height:var(--size,200px);display:grid;place-items:center;flex:none}
+.orb{position:relative;width:100%;height:100%;border-radius:50%;overflow:hidden;
+  background:
+    radial-gradient(circle at 28% 30%,var(--mint) 0,transparent 58%),
+    radial-gradient(circle at 74% 30%,var(--lav) 0,transparent 58%),
+    radial-gradient(circle at 60% 78%,var(--peach) 0,transparent 60%),
+    radial-gradient(circle at 22% 76%,var(--sky) 0,transparent 55%),#eeeae6;
+  box-shadow:inset 0 -18px 40px rgba(255,255,255,.55),inset 0 10px 30px rgba(255,255,255,.6),0 24px 50px -26px rgba(41,37,36,.45);
+  animation:breathe 4.5s ease-in-out infinite}
+.orb::before{content:"";position:absolute;inset:-20%;background:conic-gradient(from 0deg,var(--mint),var(--lav),var(--rose),var(--peach),var(--sky),var(--mint));filter:blur(calc(var(--size,200px) * .12));opacity:.55;animation:spin 14s linear infinite}
+.orb::after{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 32% 24%,rgba(255,255,255,.9) 0,rgba(255,255,255,0) 32%)}
+.ring{position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 2px rgba(200,184,224,.55);opacity:0;pointer-events:none}
+.waves{position:absolute;left:-30%;right:-30%;top:50%;height:42%;transform:translateY(-50%);opacity:0;pointer-events:none;overflow:hidden;mix-blend-mode:multiply}
+.waves svg{position:absolute;left:0;top:0;width:200%;height:100%}
+@keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.03)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes talk{0%,100%{transform:scale(1)}20%{transform:scale(1.07)}45%{transform:scale(.98)}70%{transform:scale(1.05)}}
+@keyframes ripple{0%{transform:scale(1);opacity:.8}100%{transform:scale(1.55);opacity:0}}
+@keyframes slide{to{transform:translateX(-50%)}}
+[data-state="listening"] .orb{animation:talk .9s ease-in-out infinite}
+[data-state="listening"] .orb::before{animation-duration:6s}
+[data-state="listening"] .ring{animation:ripple 1.8s ease-out infinite}
+[data-state="listening"] .ring:nth-of-type(2){animation-delay:.6s}
+[data-state="listening"] .ring:nth-of-type(3){animation-delay:1.2s}
+[data-state="speaking"] .orb{animation:talk 1.3s ease-in-out infinite}
+[data-state="speaking"] .orb::before{animation-duration:4s;opacity:.75}
+[data-state="speaking"] .waves{opacity:1}
+[data-state="speaking"] .waves svg{animation:slide 2.4s linear infinite}
+[data-state="speaking"] .waves svg:nth-child(2){animation-duration:3.4s}
+[data-state="speaking"] .waves svg:nth-child(3){animation-duration:1.9s}
+[data-state="thinking"] .orb{animation:breathe 1.6s ease-in-out infinite;filter:saturate(.6)}
+[data-state="thinking"] .orb::before{animation-duration:2.2s}
+[data-state="off"] .orb{filter:saturate(.35) brightness(1.04);animation:none}
+[data-state="off"] .orb::before{animation:none}
+@media (prefers-reduced-motion:reduce){.orb,.orb::before,.ring,.waves svg{animation:none!important}}
+
+/* playground */
+.play{display:grid;grid-template-columns:auto 1fr;gap:36px;align-items:center;background:var(--canvas);border-radius:var(--r-2xl);padding:30px 38px;margin-bottom:56px;box-shadow:0 0 0 1px var(--hair)}
+.play h2{font:300 26px/1.1 var(--display);letter-spacing:-.5px;margin:0}
+.play p{color:var(--body);margin:0;max-width:480px}
+.seg{display:inline-flex;background:var(--strong);border-radius:var(--pill);padding:4px;gap:2px;margin:12px 0 10px}
+.seg button{height:30px;padding:0 14px;border:0;border-radius:var(--pill);background:transparent;font:500 13px var(--sans);color:var(--body);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.kicker{font:600 10.5px var(--sans);letter-spacing:.9px;text-transform:uppercase;color:var(--muted)}
+
+/* ===== chat app ===== */
+.app{display:grid;grid-template-columns:1fr;min-height:560px;background:var(--card)}
+.app.has-side{grid-template-columns:200px 1fr}
+.side{background:var(--canvas-soft);border-right:1px solid var(--hair);padding:14px 10px;font-size:12.5px}
+.side .new{display:flex;align-items:center;gap:8px;width:100%;height:34px;padding:0 12px;border-radius:var(--r-md);border:0;background:transparent;font:500 13px var(--sans);color:var(--ink);cursor:pointer}
+.side .new:hover{background:var(--strong)}
+.side h5{font:500 11px var(--sans);color:var(--muted);margin:14px 10px 4px}
+.side a{display:block;padding:6px 10px;border-radius:var(--r-md);text-decoration:none;color:var(--body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.side a.on{background:var(--strong);color:var(--ink)}
+.side small{display:block;color:var(--muted-soft);font-size:11px}
+.col{display:flex;flex-direction:column;min-height:560px}
+.top{display:flex;align-items:center;justify-content:space-between;height:52px;padding:0 18px;border-bottom:1px solid var(--hair)}
+.logo{font:300 18px var(--display);letter-spacing:-.3px;display:flex;align-items:center;gap:8px}
+.mini{width:18px;height:18px;border-radius:50%;flex:none;background:radial-gradient(circle at 30% 30%,var(--mint),transparent 60%),radial-gradient(circle at 72% 32%,var(--lav),transparent 60%),radial-gradient(circle at 55% 80%,var(--peach),transparent 62%),#eeeae6}
+.chips{display:flex;gap:6px;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:var(--pill);background:var(--card);box-shadow:inset 0 0 0 1px var(--hair);font:500 12px var(--sans);color:var(--body)}
+.chip .dot{width:6px;height:6px;border-radius:50%;background:var(--err)}
+.thread{flex:1;width:100%;max-width:640px;margin:0 auto;padding:22px 20px 10px;display:flex;flex-direction:column;gap:16px}
+.msg{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.55}
+.msg.ai .mini{margin-top:2px}
+.msg.you{justify-content:flex-end}
+.msg.you .b{background:var(--strong);border-radius:18px;padding:9px 14px;max-width:78%;color:var(--ink)}
+.msg .live{color:var(--muted-soft)}
+.tag{display:inline-block;margin-left:6px;font:500 10.5px var(--sans);color:var(--muted);background:var(--card);padding:0 6px;border-radius:var(--pill);box-shadow:inset 0 0 0 1px var(--hair)}
+.dock{display:flex;flex-direction:column;align-items:center;gap:8px;padding:6px 0 10px}
+.status{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 12px;border-radius:var(--pill);background:var(--card);box-shadow:inset 0 0 0 1px var(--hair);font-size:12px;color:var(--muted)}
+.status b{font-weight:500;color:var(--ink)}
+.composer{width:calc(100% - 40px);max-width:640px;margin:0 auto 16px;background:var(--card);border:1px solid var(--hair-strong);border-radius:22px;padding:10px 10px 8px 16px;box-shadow:0 6px 20px -14px rgba(0,0,0,.25)}
+.composer input{width:100%;border:0;outline:0;background:transparent;font:14px var(--sans);color:var(--ink);padding:4px 0 8px}
+.composer input::placeholder{color:#9ca3af}
+.composer:focus-within{border-color:var(--muted-soft)}
+.crow{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.crow .r{display:flex;gap:6px;align-items:center}
+.ibtn{width:32px;height:32px;border-radius:50%;border:0;background:transparent;color:var(--muted);display:grid;place-items:center;cursor:pointer}
+.ibtn:hover{background:var(--strong);color:var(--ink)}
+.end{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 13px;border-radius:var(--pill);border:0;background:#fdecec;color:var(--err);font:500 13px var(--sans);text-decoration:none;cursor:pointer}
+.end:hover{background:#fbdcdc}
+.send{width:32px;height:32px;border-radius:50%;border:0;background:#c9c7c4;color:#fff;display:grid;place-items:center;cursor:pointer}
+.send.ready{background:var(--ink)}
+.voice{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 14px 0 6px;border-radius:var(--pill);border:0;background:var(--primary);color:#fff;font:500 13px var(--sans);text-decoration:none;cursor:pointer}
+.voice:hover{background:var(--ink)}
+.voice .mini{width:22px;height:22px}
+.foot{text-align:center;font-size:11.5px;color:var(--muted);margin:-8px 0 12px}
+.foot a{color:var(--body)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:36px;padding:0 18px;border-radius:var(--pill);font:500 13.5px var(--sans);text-decoration:none;border:0;cursor:pointer}
+.btn-primary{background:var(--primary);color:#fff}
+.btn-primary:hover{background:var(--ink)}
+.btn-outline{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--hair-strong)}
+.btn-outline:hover{box-shadow:inset 0 0 0 1px var(--ink)}
+
+/* empty state */
+.empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;padding:30px 20px 18px}
+.empty h2{font:300 32px/1.1 var(--display);letter-spacing:-.8px;margin:6px 0 0}
+.empty p{margin:0;color:var(--body);max-width:440px}
+.sugs{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:560px}
+.sug{padding:8px 12px;border-radius:var(--r-lg);background:var(--canvas-soft);box-shadow:inset 0 0 0 1px var(--hair);font-size:12.5px;color:var(--body);text-align:left}
+.sug small{display:block;color:var(--muted);font-size:11px}
+
+/* sheet */
+.overlay{position:relative}
+.scrim{position:absolute;inset:0;background:rgba(12,10,9,.3);backdrop-filter:blur(3px);display:grid;place-items:center;padding:20px}
+.sheet{background:var(--card);border-radius:var(--r-2xl);width:min(480px,100%);padding:24px 26px 20px;box-shadow:0 30px 70px -30px rgba(0,0,0,.45)}
+.sheet h2{font:300 24px/1.15 var(--display);letter-spacing:-.5px;margin:0 0 4px}
+.sheet .sub{color:var(--muted);font-size:12.5px;margin:0 0 12px}
+.list{list-style:none;margin:0 0 18px;padding:0}
+.list li{display:grid;grid-template-columns:26px 1fr;gap:10px;padding:9px 0;border-top:1px solid var(--hair);font-size:13px;color:var(--body)}
+.list li b{color:var(--ink);font-weight:500}
+.list .ic{width:26px;height:26px;border-radius:50%;background:var(--strong);display:grid;place-items:center;color:var(--ink)}
+.row-end{display:flex;justify-content:flex-end;gap:8px}
+
+/* agent progress line */
+.agent-line{display:flex;align-items:center;flex-wrap:nowrap;gap:5px;font-size:12px;white-space:nowrap;color:var(--muted)}
+.agent-line .st{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.agent-line .done{color:var(--body)}
+.agent-line .now{color:var(--ink);font-weight:500}
+.agent-line .todo{color:var(--muted-soft)}
+.agent-line .ic{width:14px;height:14px;border-radius:50%;display:grid;place-items:center;flex:none}
+.agent-line .done .ic{background:var(--ink);color:#fff}
+.agent-line .now .ic{border:2px solid #e7e0f3;border-top-color:#8b7bbf;animation:spin .8s linear infinite}
+.agent-line .todo .ic{border:1.5px solid var(--hair-strong)}
+.agent-line .sep{color:var(--hair-strong);flex:none}
+.agent-line .now .lbl{background:linear-gradient(90deg,var(--ink) 40%,#a8a29e 50%,var(--ink) 60%);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shimmer 1.8s linear infinite}
+@keyframes shimmer{from{background-position:100% 0}to{background-position:0 0}}
+@media (prefers-reduced-motion:reduce){.agent-line .now .ic,.agent-line .now .lbl{animation:none}.agent-line .now .lbl{color:var(--ink);background:none}}
+
+/* result message */
+.res{flex:1;min-width:0}
+.res h3{font:300 22px/1.2 var(--display);letter-spacing:-.4px;margin:0 0 4px}
+.res .lede{color:var(--muted);font-size:12.5px;margin:0 0 12px}
+.fixes{margin:0 0 14px;padding:0;list-style:none;counter-reset:f}
+.fixes li{position:relative;padding:10px 12px 10px 38px;border-radius:var(--r-lg);background:var(--canvas-soft);box-shadow:inset 0 0 0 1px var(--hair);margin-bottom:8px;font-size:13px;color:var(--body)}
+.fixes li::before{counter-increment:f;content:counter(f);position:absolute;left:12px;top:10px;width:18px;height:18px;border-radius:50%;background:var(--ink);color:#fff;font:500 11px/18px var(--sans);text-align:center}
+.fixes b{display:block;color:var(--ink);font-weight:500;font-size:13.5px}
+.sect{border-top:1px solid var(--hair);padding:10px 0}
+.sect .kicker{display:block;margin-bottom:6px}
+.star{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
+.star div{border-radius:var(--r-md);padding:6px 9px;background:var(--ok-bg);color:var(--ok);font-size:11.5px}
+.star div b{display:block;font:500 12.5px var(--sans);color:var(--ink)}
+.star .miss{background:var(--gap-bg);color:var(--gap)}
+.kv{list-style:none;padding:0;margin:0;font-size:12.5px}
+.kv li{display:flex;justify-content:space-between;gap:12px;padding:5px 0}
+.kv li span:last-child{font-weight:500;color:var(--ink);text-align:right}
+.pill{display:inline-block;padding:1px 8px;border-radius:var(--pill);font:500 11.5px var(--sans)}
+.pill.gap{background:var(--gap-bg);color:var(--gap)}
+.pill.ok{background:var(--ok-bg);color:var(--ok)}
+.pill.hold{background:var(--strong);color:var(--body)}
+.probe{font-size:12.5px;padding:4px 0}
+.probe small{display:block;color:var(--muted)}
+.redact{font:11px var(--mono);background:var(--strong);padding:0 5px;border-radius:var(--pill);color:var(--body)}
+.saved{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);padding-top:8px;border-top:1px solid var(--hair)}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{text-align:left;font:600 10.5px var(--sans);letter-spacing:.8px;text-transform:uppercase;color:var(--muted);padding:0 8px 6px 0}
+td{padding:7px 8px 7px 0;border-top:1px solid var(--hair);vertical-align:top}
+.dots{display:inline-flex;gap:4px}.dots i{width:8px;height:8px;border-radius:50%;background:var(--hair-strong);display:block}.dots i.g{background:var(--gap)}
+
+/* bare phase-1 page */
+.bare{background:#fff;color:#111;font:14px/1.45 -apple-system,"Helvetica Neue",sans-serif;padding:18px 22px;min-height:480px}
+.bare h1{font-size:18px;margin:0 0 10px;font-weight:600}
+.bare button{font:13px -apple-system,sans-serif;padding:3px 10px}
+.bare .line{margin:4px 0}
+.bare .line b{display:inline-block;width:84px}
+.bare hr{border:0;border-top:1px solid #ddd;margin:14px 0}
+.bare pre{font:12px/1.5 var(--mono);background:#f6f6f6;padding:10px;margin:0;white-space:pre-wrap}
+.bare ul{margin:6px 0;padding-left:18px}
+
+/* build table */
+.build{background:var(--canvas);border-radius:var(--r-2xl);padding:28px 34px;box-shadow:0 0 0 1px var(--hair)}
+.build h2{font:300 26px/1.1 var(--display);letter-spacing:-.5px;margin:4px 0 6px}
+.build td:first-child{font-weight:500;width:180px}
+.build td{color:var(--body);font-size:12.5px}
+
+@media (max-width:1100px){.page{grid-template-columns:1fr}.rail{position:static;height:auto}.step{grid-template-columns:1fr}.play{grid-template-columns:1fr}.app.has-side{grid-template-columns:1fr}.side{display:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-check" viewBox="0 0 20 20"><path d="M4.5 10.5l3.5 3.5 7.5-8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 20 20"><rect x="7" y="2.5" width="6" height="10" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M4.5 9.5a5.5 5.5 0 0011 0M10 15v2.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-micoff" viewBox="0 0 20 20"><rect x="7" y="2.5" width="6" height="10" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M4.5 9.5a5.5 5.5 0 0011 0M10 15v2.5M3 3l14 14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-x" viewBox="0 0 20 20"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 20 20"><path d="M10 2.5l6 2.2v4.6c0 4-2.6 6.7-6 8.2-3.4-1.5-6-4.2-6-8.2V4.7z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+  <symbol id="i-user" viewBox="0 0 20 20"><circle cx="10" cy="7" r="3.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M4 17c.8-3 3.2-4.5 6-4.5s5.2 1.5 6 4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 20 20"><rect x="4" y="9" width="12" height="8.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M7 9V6.5a3 3 0 016 0V9" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+  <symbol id="i-play" viewBox="0 0 20 20"><path d="M7 4.5v11l9-5.5z" fill="currentColor"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 4v12M4 10h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-up" viewBox="0 0 20 20"><path d="M10 15.5V5M5.5 9.5L10 5l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-phoneoff" viewBox="0 0 20 20"><path d="M6.3 11.6c-1.4-1.9-2.2-3.9-2.4-5.3-.1-.6.3-1.2.9-1.4l1.6-.5c.5-.2 1.1.1 1.3.6l.8 2c.2.5 0 1-.4 1.3l-.9.6c.3.7.7 1.4 1.2 2M9.8 13.2c.6.4 1.3.8 2 1.1l.6-.9c.3-.4.9-.6 1.3-.4l2 .8c.5.2.8.8.6 1.3l-.5 1.6c-.2.6-.8 1-1.4.9-1.6-.2-3.5-1-5.1-2.2M3.5 16.5l13-13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 20 20"><path d="M4 6h12M8 6V4h4v2M6 6l.8 10.5h6.4L14 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 20 20"><path d="M7.5 4.5L13 10l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="w1" viewBox="0 0 800 90" preserveAspectRatio="none"><path d="M0 45 Q50 12 100 45 T200 45 T300 45 T400 45 T500 45 T600 45 T700 45 T800 45" fill="none" stroke="#7c6fb0" stroke-width="2" stroke-linecap="round" stroke-opacity=".75"/></symbol>
+  <symbol id="w2" viewBox="0 0 800 90" preserveAspectRatio="none"><path d="M0 45 Q25 72 50 45 T100 45 T150 45 T200 45 T250 45 T300 45 T350 45 T400 45 T450 45 T500 45 T550 45 T600 45 T650 45 T700 45 T750 45 T800 45" fill="none" stroke="#4aa58a" stroke-width="1.6" stroke-linecap="round" stroke-opacity=".75"/></symbol>
+  <symbol id="w3" viewBox="0 0 800 90" preserveAspectRatio="none"><path d="M0 45 Q100 28 200 45 T400 45 T600 45 T800 45" fill="none" stroke="#d98a5f" stroke-width="1.8" stroke-linecap="round" stroke-opacity=".75"/></symbol>
+</svg>
+
+<div class="page">
+<aside class="rail" aria-label="Journey steps">
+  <div class="t">Pushback</div>
+  <p>Journey mock v3: chat UI, pastel orb for voice. Working name.</p>
+  <div class="g">The orb</div>
+  <a href="#orb"><span>00</span>Orb states</a>
+  <div class="g">Phase 1, local</div>
+  <a href="#s1"><span>01</span>Bare local page</a>
+  <div class="g">Phase 2, chat UI</div>
+  <a href="#s2"><span>02</span>Start (empty chat)</a>
+  <a href="#s3"><span>03</span>Consent, demo only</a>
+  <a href="#s4"><span>04</span>You're answering</a>
+  <a href="#s5"><span>05</span>Follow-up, typing</a>
+  <a href="#s6"><span>06</span>Scoring</a>
+  <a href="#s7"><span>07</span>Result</a>
+  <a href="#s8"><span>08</span>Demo limit</a>
+  <a href="#s9"><span>09</span>Local: summary + history</a>
+  <div class="g">Build</div>
+  <a href="#build"><span>10</span>How it's built</a>
+</aside>
+
+<main>
+<section class="intro">
+  <h1>A chat thread, with the orb for voice</h1>
+  <p>The interview reads like a chat: the interviewer on the left, your answer on the right as you speak it, and the scorecard arriving as the last message. While the call is live, the orb sits above the message box and shows whose turn it is.</p>
+  <p>Phase 1 is a bare local page for the owner. Phase 2 puts this chat UI on top of the same core, and adds the public demo.</p>
+</section>
+
+<!-- 00 PLAYGROUND -->
+<section class="play" id="orb" aria-labelledby="play-h">
+  <div class="orb-wrap" id="pg" data-state="listening" style="--size:200px">
+    <div class="orb"></div><span class="ring"></span><span class="ring"></span><span class="ring"></span>
+    <div class="waves"><svg viewBox="0 0 800 90" preserveAspectRatio="none"><use href="#w1"/></svg><svg viewBox="0 0 800 90" preserveAspectRatio="none"><use href="#w2"/></svg><svg viewBox="0 0 800 90" preserveAspectRatio="none"><use href="#w3"/></svg></div>
+  </div>
+  <div>
+    <span class="kicker">00 The orb</span>
+    <h2 id="play-h">Try the four states</h2>
+    <div class="seg" role="group" aria-label="Orb state">
+      <button type="button" data-s="off" aria-pressed="false">Off</button>
+      <button type="button" data-s="listening" aria-pressed="true">Listening</button>
+      <button type="button" data-s="speaking" aria-pressed="false">Speaking</button>
+      <button type="button" data-s="thinking" aria-pressed="false">Thinking</button>
+    </div>
+    <p id="pg-desc">Listening: you're talking. Ripples pulse out from the orb. In the real app their size follows your mic volume.</p>
+  </div>
+</section>
+
+<!-- PHASE 1 -->
+<div class="phase"><h2>Phase 1: local, owner only</h2><span>About 6 hours. Runs on localhost. Same core as phase 2.</span></div>
+
+<section class="step" id="s1">
+  <div class="step-head"><span class="n">01</span><h3>Bare local page</h3><span class="who">One page, browser defaults, no styling</span></div>
+  <div class="browser"><div class="chrome"><div class="lights"><i></i><i></i><i></i></div><div class="url">127.0.0.1:3000</div></div>
+    <div class="bare">
+      <h1>Voice mock interviewer (local)</h1>
+      <button type="button">Start interview</button> <button type="button">End</button> <span style="color:#666">Call live. 11:32 left.</span>
+      <hr>
+      <div class="line"><b>Interviewer</b>Tell me about a time you made a call your team disagreed with.</div>
+      <div class="line"><b>You</b>I ran volunteer sign-ups for a made-up community garden app. The team wanted phone verification on every sign-up...</div>
+      <div class="line"><b>Interviewer</b>What changed after you shipped the reminders, and how did you measure it?</div>
+      <div class="line"><b>You</b>No-shows dropped by about a third within two weeks...</div>
+      <hr>
+      <strong>Result</strong>
+      <ul><li>Fix 1: Lead with the result.</li><li>Fix 2: Name the tradeoff.</li><li>Compared with last session: metric improved, tradeoff held.</li></ul>
+      <pre>{ "gaps": ["tradeoff", "front_loading"], "metric": { "mentioned": true, "type": "percent" }, "computed": { "duration_sec": 125, "filler_count": 9 } }</pre>
+      <hr>
+      <strong>Past sessions</strong>
+      <ul><li>Dec 8, Saying no to a senior stakeholder <button type="button">Delete</button></li><li>Dec 7, A call your team disagreed with <button type="button">Delete</button></li></ul>
+      <button type="button">Clear all</button>
+    </div>
+  </div>
+  <div class="note">
+    <h4>What it is</h4><ul><li>Everything that matters, nothing styled: start, live transcript as chat lines, the result, and the session list.</li><li>Already the full product for practice: follow-ups, scoring, redaction, progress.</li></ul>
+    <h4>Behind it</h4><ul><li>Bound to <code>127.0.0.1</code>. History in a JSON file outside the repo.</li><li>Phase 2 swaps only this page; routes and <code>core/</code> stay.</li></ul>
+  </div>
+</section>
+
+<!-- PHASE 2 -->
+<div class="phase"><h2>Phase 2: chat UI and public demo</h2><span>About 4 hours. Same routes and core, new face.</span></div>
+
+<!-- 02 EMPTY -->
+<section class="step" id="s2">
+  <div class="step-head"><span class="n">02</span><h3>Start: an empty chat</h3><span class="who">Demo visitor, or the owner locally</span></div>
+  <div class="browser"><div class="chrome"><div class="lights"><i></i><i></i><i></i></div><div class="url">pushback.vercel.app</div></div>
+    <div class="app"><div class="col">
+      <div class="top"><div class="logo"><span class="mini"></span>Pushback</div><div class="chips"><span class="chip">Behavioral</span><span class="chip">Demo, 4 min</span></div></div>
+      <div class="empty">
+        <div class="orb-wrap" data-state="idle" style="--size:110px"><div class="orb"></div></div>
+        <h2>Practice an answer out loud</h2>
+        <p>One behavioral question. Up to two follow-ups aimed at what your answer leaves out. Then the one thing to fix.</p>
+        <div class="sugs">
+          <div class="sug"><small>Skip the result and it asks</small>How did you measure it?</div>
+          <div class="sug"><small>Blur who decided and it asks</small>What did you personally decide?</div>
+        </div>
+      </div>
+      <div class="composer">
+        <label for="m2" class="sr">Message</label>
+        <input id="m2" type="text" placeholder="Start by voice, or type to begin..." autocomplete="off">
+        <div class="crow"><span></span><div class="r"><a class="voice" href="#s3"><span class="mini"></span>Start voice interview</a></div></div>
+      </div>
+      <div class="foot">Voice by ElevenLabs. Demo saves nothing. <a href="#s3">Privacy note</a></div>
+    </div></div>
+  </div>
+  <div class="note">
+    <h4>What you see</h4><ul><li>The familiar chat empty state: a greeting, two example chips, and the message box at the bottom.</li><li>The orb sits still in the middle. Its one job here is to say "this talks".</li></ul>
+    <h4>Behind it</h4><ul><li>Locally the chip says "Local, 15 min" and the left sidebar shows past sessions (screen 09).</li></ul>
+  </div>
+</section>
+
+<!-- 03 CONSENT -->
+<section class="step" id="s3">
+  <div class="step-head"><span class="n">03</span><h3>Consent, demo only, once</h3><span class="who">Sheet over the empty chat</span></div>
+  <div class="browser"><div class="chrome"><div class="lights"><i></i><i></i><i></i></div><div class="url">pushback.vercel.app</div></div>
+    <div class="overlay">
+      <div class="app" aria-hidden="true" style="filter:blur(1px)"><div class="col"><div class="top"><div class="logo"><span class="mini"></span>Pushback</div></div><div class="empty"><div class="orb-wrap" data-state="off" style="--size:110px"><div class="orb"></div></div><h2>Practice an answer out loud</h2></div></div></div>
+      <div class="scrim">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="c-t">
+          <h2 id="c-t">Before your mic turns on</h2>
+          <p class="sub">You'll see this once. If these terms change, we'll ask again.</p>
+          <ul class="list">
+            <li><span class="ic"><svg width="14" height="14"><use href="#i-mic"/></svg></span><span>Your voice is processed by <b>ElevenLabs</b>, and the transcript is scored by <b>Anthropic</b>. Audio is never stored.</span></li>
+            <li><span class="ic"><svg width="14" height="14"><use href="#i-shield"/></svg></span><span>The demo saves nothing on our side. The call is deleted right after scoring.</span></li>
+            <li><span class="ic"><svg width="14" height="14"><use href="#i-user"/></svg></span><span>For adults, 18 and over.</span></li>
+            <li><span class="ic"><svg width="14" height="14"><use href="#i-x"/></svg></span><span>Please don't name other people or share confidential numbers.</span></li>
+            <li><span class="ic"><svg width="14" height="14"><use href="#i-lock"/></svg></span><span><a href="#s3">Privacy note</a>: who processes what, for how long, and how deletion works.</span></li>
+          </ul>
+          <div class="row-end"><a class="btn btn-outline" href="#s2">Not now</a><a class="btn btn-primary" href="#s4">I agree</a></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="note"><h4>Behind it</h4><ul><li>Saved as <code>vmi_consent</code> in the visitor's browser only. The local app skips this screen.</li></ul></div>
+</section>
+
+<!-- 04 LISTENING -->
+<section class="step" id="s4">
+  <div class="step-head"><span class="n">04</span><h3>You're answering</h3><span class="who">Orb listening, your words stream in</span></div>
+  <div class="browser"><div class="chrome"><div class="lights"><i></i><i></i><i></i></div><div class="url">pushback.vercel.app</div></div>
+    <div class="app"><div class="col">
+      <div class="top"><div class="logo"><span class="mini"></span>Pushback</div><div class="chips"><span class="chip"><span class="dot"></span>Live</span><span class="chip">Follow-ups 0 of 2</span><span class="chip">2:41 left</span></div></div>
+      <div class="thread">
+        <div class="msg ai"><span class="mini"></span><div>Tell me about a time you made a call your team disagreed with.</div></div>
+        <div class="msg you"><div class="b">I ran volunteer sign-ups for a made-up community garden app. The team wanted phone verification on every sign-up because no-shows were going up.</div></div>
+        <div class="msg ai"><span class="mini"></span><div style="color:var(--muted)">Mm-hm, go on.</div></div>
+        <div class="msg you"><div class="b">I pushed back. A blanket extra step slows everyone to catch a few no-shows, so I proposed a reminder text for first-time volunteers only <span class="live">and we shipped that</span></div></div>
+      </div>
+      <div class="dock">
+        <div class="orb-wrap" data-state="listening" style="--size:84px"><div class="orb"></div><span class="ring"></span><span class="ring"></span><span class="ring"></span></div>
+        <span class="status"><b>Listening</b> take your time</span>
+      </div>
+      <div class="composer">
+        <label for="m4" class="sr">Type instead of speaking</label>
+        <input id="m4" type="text" placeholder="Type instead of speaking..." autocomplete="off">
+        <div class="crow"><button class="ibtn" type="button" aria-label="Mute microphone"><svg width="17" height="17"><use href="#i-micoff"/></svg></button><div class="r"><a class="end" href="#s6"><svg width="15" height="15"><use href="#i-phoneoff"/></svg>End</a><button class="send" type="button" aria-label="Send message"><svg width="15" height="15"><use href="#i-up"/></svg></button></div></div>
+      </div>
+    </div></div>
+  </div>
+  <div class="note">
+    <h4>What you see</h4><ul><li>A normal chat thread. Your words appear in a grey bubble as you say them; the unfinished part is lighter.</li><li>The orb sits above the message box and ripples while it hears you.</li><li>End and mute live in the message box, like a call inside a chat.</li></ul>
+    <h4>Behind it</h4><ul><li>Bubbles come from <code>onMessage</code>; ripple size from the SDK's mic volume.</li></ul>
+  </div>
+</section>
+
+<!-- 05 SPEAKING + TYPING -->
+<section class="step" id="s5">
+  <div class="step-head"><span class="n">05</span><h3>Follow-up, and typing a reply</h3><span class="who">Orb speaking, waves flowing</span></div>
+  <div class="browser"><div class="chrome"><div class="lights"><i></i><i></i><i></i></div><div class="url">pushback.vercel.app</div></div>
+    <div class="app"><div class="col">
+      <div class="top"><div class="logo"><span class="mini"></span>Pushback</div><div class="chips"><span class="chip"><span class="dot"></span>Live</span><span class="chip">Follow-up 1 of 2</span><span class="chip">1:22 left</span></div></div>
+      <div class="thread">
+        <div class="msg you"><div class="b">...so I proposed a reminder text for first-time volunteers only, and we shipped that instead.</div></div>
+        <div class="msg ai"><span class="mini"></span><div>What changed after you shipped the reminders, and how did you measure it?</div></div>
+      </div>
+      <div class="dock">
+        <div class="orb-wrap" data-state="speaking" style="--size:84px"><div class="orb"></div><span class="ring"></span><span class="ring"></span><span class="ring"></span>
+          <div class="waves"><svg viewBox="0 0 800 90" preserveAspectRatio="none"><use href="#w1"/></svg><svg viewBox="0 0 800 90" preserveAspectRatio="none"><use href="#w2"/></svg><svg viewBox="0 0 800 90" preserveAspectRatio="none"><use href="#w3"/></svg></div></div>
+        <span class="status">Talk to <b>interrupt</b></span>
+      </div>
+      <div class="composer">
+        <label for="m5" class="sr">Type instead of speaking</label>
+        <input id="m5" type="text" value="No-shows dropped by about a third in two weeks" autocomplete="off">
+        <div class="crow"><button class="ibtn" type="button" aria-label="Mute microphone"><svg width="17" height="17"><use href="#i-micoff"/></svg></button><div class="r"><a class="end" href="#s6"><svg width="15" height="15"><use href="#i-phoneoff"/></svg>End</a><button class="send ready" type="button" aria-label="Send message"><svg width="15" height="15"><use href="#i-up"/></svg></button></div></div>
+      </div>
+    </div></div>
+  </div>
+  <div class="note">
+    <h4>What you see</h4><ul><li>The interviewer's question lands as a message while the orb speaks it, with wave lines flowing through.</li><li>You can answer out loud or type. Send turns dark once there's text; a typed reply shows with a small "typed" tag.</li></ul>
+    <h4>Behind it</h4><ul><li><code>isSpeaking</code> switches the orb state. Typed turns go through <code>sendUserMessage</code> and are skipped by length and filler counts.</li></ul>
+  </div>
+</section>
+
+<!-- 06 SCORING -->
+<section class="step" id="s6">
+  <div class="step-head"><span class="n">06</span><h3>Scoring</h3><span class="who">Agent-style progress, about 10 to 20 seconds</span></div>
+  <div class="browser"><div class="chrome"><div class="lights"><i></i><i></i><i></i></div><div class="url">pushback.vercel.app</div></div>
+    <div class="app"><div class="col">
+      <div class="top"><div class="logo"><span class="mini"></span>Pushback</div><div class="chips"><span class="chip">Call ended, 2:05</span></div></div>
+      <div class="thread">
+        <div class="msg you"><div class="b">No-shows dropped by about a third in two weeks<span class="tag">typed</span></div></div>
+        <div class="msg ai"><span class="mini"></span><div>Thanks, that's everything I wanted to ask.</div></div>
+        <div class="msg ai">
+          <div class="orb-wrap" data-state="thinking" style="--size:20px"><div class="orb"></div></div>
+          <div class="agent-line" role="status" aria-label="Scoring progress: step 3 of 5, scoring your answer">
+            <span class="st done"><span class="ic"><svg width="9" height="9"><use href="#i-check"/></svg></span>Got transcript</span><svg class="sep" width="11" height="11"><use href="#i-chev"/></svg>
+            <span class="st done"><span class="ic"><svg width="9" height="9"><use href="#i-check"/></svg></span>Masked contacts</span><svg class="sep" width="11" height="11"><use href="#i-chev"/></svg>
+            <span class="st now"><span class="ic"></span><span class="lbl">Scoring answer</span></span><svg class="sep" width="11" height="11"><use href="#i-chev"/></svg>
+            <span class="st todo"><span class="ic"></span>Masking names</span><svg class="sep" width="11" height="11"><use href="#i-chev"/></svg>
+            <span class="st todo"><span class="ic"></span>Deleting call</span>
+          </div>
+        </div>
+      </div>
+      <div class="composer" style="opacity:.55">
+        <label for="m6" class="sr">Message</label>
+        <input id="m6" type="text" placeholder="Scoring..." disabled>
+        <div class="crow"><span></span><div class="r"><button class="send" type="button" aria-label="Send message" disabled><svg width="15" height="15"><use href="#i-up"/></svg></button></div></div>
+      </div>
+    </div></div>
+  </div>
+  <div class="note">
+    <h4>What you see</h4><ul><li>One progress line in the thread, like an agent showing its steps: checks for done, a spinner and shimmer on the current step, grey for what's next.</li><li>The big orb is gone; a tiny one spins beside the line.</li></ul>
+    <h4>Behind it</h4><ul><li><code>POST /api/session/finish</code>: fetch, redact, one Claude call, redact names, delete the call, save (locally).</li></ul>
+  </div>
+</section>
+
+<!-- 07 RESULT -->
+<section class="step" id="s7">
+  <div class="step-head"><span class="n">07</span><h3>Result as the last message</h3><span class="who">Demo: shown, then forgotten</span></div>
+  <div class="browser"><div class="chrome"><div class="lights"><i></i><i></i><i></i></div><div class="url">pushback.vercel.app</div></div>
+    <div class="app"><div class="col">
+      <div class="top"><div class="logo"><span class="mini"></span>Pushback</div><a class="btn btn-primary" href="#s2" style="height:30px;font-size:12.5px">New interview</a></div>
+      <div class="thread">
+        <div class="msg ai"><span class="mini"></span>
+          <div class="res">
+            <h3>Two things to fix</h3>
+            <p class="lede">"A call your team disagreed with." 2 min 05 s, 2 follow-ups, 1 typed reply.</p>
+            <ol class="fixes">
+              <li><b>Lead with the result</b>You reached the outcome only when asked. Open with what changed, then the call that caused it.</li>
+              <li><b>Name the tradeoff</b>You said what you chose, not what you gave up. One sentence on what the reminders cost is enough.</li>
+            </ol>
+            <div class="sect"><span class="kicker">Your answer, structured</span>
+              <div class="star"><div><b>Situation</b>Covered</div><div><b>Task</b>Covered</div><div><b>Action</b>Covered</div><div class="miss"><b>Result</b>After a probe</div></div>
+              <ul class="kv"><li><span>Your own decision stated</span><span class="pill ok">Yes</span></li><li><span>Metric</span><span>Yes, a percentage</span></li><li><span>Gaps</span><span><span class="pill gap">Tradeoff</span> <span class="pill gap">Front-loading</span></span></li><li><span>Spoken length, filler words</span><span>2 min 05 s, 9</span></li></ul>
+            </div>
+            <div class="sect"><span class="kicker">What the interviewer probed</span>
+              <div class="probe">How did you measure it?<small>Aimed at the missing metric. You answered it.</small></div>
+              <div class="probe">What did the team give up?<small>Aimed at the missing tradeoff. Your answer stayed general.</small></div>
+              <div class="probe" style="color:var(--muted)">"...I ran sign-ups at <span class="redact">[TERM]</span>... <span class="redact">[PERSON]</span> wanted phone verification... dropped by about <span class="redact">[NUM%]</span>..."</div>
+            </div>
+            <div class="saved"><span class="mini" style="width:14px;height:14px"></span>Nothing from this session was saved, and the call was deleted at ElevenLabs.</div>
+          </div>
+        </div>
+      </div>
+    </div></div>
+  </div>
+  <div class="note">
+    <h4>What you see</h4><ul><li>The scorecard is one assistant message: two numbered fixes first, then the structure, what was probed and why, and a masked excerpt.</li><li>"New interview" starts a fresh thread.</li></ul>
+  </div>
+</section>
+
+<!-- 08 CAP -->
+<section class="step" id="s8">
+  <div class="step-head"><span class="n">08</span><h3>Demo limit reached</h3><span class="who">After 15 demo sessions in a day</span></div>
+  <div class="browser"><div class="chrome"><div class="lights"><i></i><i></i><i></i></div><div class="url">pushback.vercel.app</div></div>
+    <div class="app"><div class="col">
+      <div class="top"><div class="logo"><span class="mini"></span>Pushback</div></div>
+      <div class="thread">
+        <div class="msg ai"><span class="mini"></span>
+          <div class="res">
+            <p style="margin:0 0 10px">Today's demo slots are used up. The demo runs on a small daily budget so it stays free; it resets at midnight UTC. Here's a full session in 60 seconds.</p>
+            <div style="aspect-ratio:16/9;max-width:420px;border-radius:var(--r-xl);background:radial-gradient(circle at 30% 40%,var(--mint),transparent 55%),radial-gradient(circle at 70% 60%,var(--lav),transparent 55%),var(--strong);display:grid;place-items:center"><span style="width:52px;height:52px;border-radius:50%;background:var(--card);display:grid;place-items:center"><svg width="20" height="20"><use href="#i-play"/></svg></span></div>
+          </div>
+        </div>
+      </div>
+    </div></div>
+  </div>
+  <div class="note"><h4>Behind it</h4><ul><li>Redis counter past 15, so the start route returns 429 and no signed link is issued.</li></ul></div>
+</section>
+
+<!-- 09 LOCAL SUMMARY + HISTORY -->
+<section class="step" id="s9">
+  <div class="step-head"><span class="n">09</span><h3>Local: summary and history</h3><span class="who">Owner, on their laptop, 4th session</span></div>
+  <div class="browser"><div class="chrome"><div class="lights"><i></i><i></i><i></i></div><div class="url">127.0.0.1:3000</div></div>
+    <div class="app has-side">
+      <nav class="side" aria-label="Past sessions">
+        <button class="new" type="button"><svg width="15" height="15"><use href="#i-plus"/></svg>New interview</button>
+        <h5>Last 90 days</h5>
+        <a class="on" href="#s9">A launch that didn't go to plan<small>Dec 9</small></a>
+        <a href="#s9">Saying no to a senior stakeholder<small>Dec 8</small></a>
+        <a href="#s9">A call your team disagreed with<small>Dec 7</small></a>
+        <h5>History file</h5>
+        <a href="#s9" style="color:var(--err)">Clear all</a>
+      </nav>
+      <div class="col">
+        <div class="top"><div class="logo"><span class="mini"></span>Pushback</div><div class="chips"><span class="chip">Local, 15 min</span><button class="ibtn" type="button" aria-label="Delete this session"><svg width="15" height="15"><use href="#i-trash"/></svg></button></div></div>
+        <div class="thread">
+          <div class="msg ai"><span class="mini"></span>
+            <div class="res">
+              <h3>The metric is landing now</h3>
+              <p class="lede">Session 4. 1 answer, 2 follow-ups, 11 min.</p>
+              <div class="sect" style="border-top:0;padding-top:0"><span class="kicker">Compared with your last 3 sessions</span>
+                <table><thead><tr><th scope="col">Gap</th><th scope="col">Last 3</th><th scope="col">Today</th></tr></thead>
+                  <tbody>
+                    <tr><td>Metric</td><td><span class="dots" aria-label="Missed in 3 of 3"><i class="g"></i><i class="g"></i><i class="g"></i></span></td><td><span class="pill ok">Improved</span></td></tr>
+                    <tr><td>Tradeoff</td><td><span class="dots" aria-label="Missed in 2 of 3"><i class="g"></i><i></i><i class="g"></i></span></td><td><span class="pill hold">Held</span></td></tr>
+                    <tr><td>Front-loading</td><td><span class="dots" aria-label="Missed in 2 of 3"><i></i><i class="g"></i><i class="g"></i></span></td><td><span class="pill gap">Worse</span></td></tr>
+                  </tbody></table>
+              </div>
+              <ol class="fixes"><li><b>Next time: open with the outcome</b>Your first sentence was setup in 2 of your last 3 sessions.</li></ol>
+              <div class="saved"><span class="mini" style="width:14px;height:14px"></span>Saved to the history file on this laptop, masked. A first session says "this is your baseline" instead of the table.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="note">
+    <h4>What you see</h4><ul><li>Past sessions in a left sidebar, like chat history. Each one opens its thread and scorecard.</li><li>Delete one from the top bar, or clear all from the sidebar.</li></ul>
+    <h4>Behind it</h4><ul><li>Sidebar reads <code>GET /api/history</code>. In the hosted demo these routes return 404 and the sidebar isn't shown.</li></ul>
+  </div>
+</section>
+
+<!-- BUILD -->
+<section class="build" id="build" aria-labelledby="b-h">
+  <span class="kicker">10 How it's built</span>
+  <h2 id="b-h">No custom audio code, one shared core</h2>
+  <table>
+    <tbody>
+      <tr><td>Shared core (phase 1)</td><td><code>core/</code> holds the guide, redaction, scoring, metrics and past gaps; <code>store/</code> holds history. Phase 2 doesn't touch either.</td></tr>
+      <tr><td>Chat thread</td><td>A list rendered from <code>onMessage</code> events: interviewer left, you right. Unfinished words shown lighter until final.</td></tr>
+      <tr><td>The orb</td><td>About 40 lines of CSS: four pastel radial gradients, one blurred rotating conic layer, a highlight. States are a <code>data-state</code> attribute driven by the SDK's <code>isSpeaking</code> flag and volume.</td></tr>
+      <tr><td>Wave lines</td><td>Three static SVG curves sliding sideways, shown only while the interviewer speaks.</td></tr>
+      <tr><td>Typing</td><td>The message box calls <code>sendUserMessage</code> during the call (confirmed in T1). Typed turns tagged and left out of length and filler counts.</td></tr>
+      <tr><td>Progress line</td><td>Five fixed steps; the finish route reports which one it's on. Plain flexbox on one line.</td></tr>
+      <tr><td>Style</td><td>About ten CSS variables. Our own name and mark, a "Voice by ElevenLabs" credit, no ElevenLabs logo or fonts.</td></tr>
+      <tr><td>Reduced motion</td><td>All orb, spinner and shimmer motion stops under <code>prefers-reduced-motion</code>; the status text still says whose turn it is.</td></tr>
+    </tbody>
+  </table>
+</section>
+</main>
+</div>
+
+<script>
+  const pg = document.getElementById('pg');
+  const desc = {
+    off: "Off: before the call starts or after it ends. Muted and still.",
+    listening: "Listening: you're talking. Ripples pulse out from the orb. In the real app their size follows your mic volume.",
+    speaking: "Speaking: the interviewer is talking. Wave lines flow through the orb.",
+    thinking: "Thinking: scoring after the call. The orb swirls faster and fades a little."
+  };
+  document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => {
+    pg.dataset.state = b.dataset.s;
+    document.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    document.getElementById('pg-desc').textContent = desc[b.dataset.s];
+  }));
+</script>
+</body>
+</html>

@@ -1,0 +1,278 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 1180" width="1500" height="1180" font-family="Chalkboard SE, Comic Sans MS, Segoe Print, cursive" font-size="12" fill="#1d1d1d">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1d1d1d"/>
+    </marker>
+    <style>
+      .box{stroke:#1d1d1d;stroke-width:1.6;stroke-linejoin:round}
+      .line{stroke:#1d1d1d;stroke-width:1.4;fill:none}
+      .dash{stroke:#666;stroke-width:1.3;fill:none;stroke-dasharray:6 5}
+      .t{font-size:15px;font-weight:bold}
+      .s{font-size:11px}
+      .lbl{font-size:11px;fill:#333}
+      .tag{font-size:10px;fill:#555;letter-spacing:.5px}
+    </style>
+  </defs>
+  <rect width="1500" height="1180" fill="#ffffff"/>
+
+  <!-- Governance banner -->
+  <rect x="20" y="14" width="1460" height="40" rx="6" class="box" fill="#EAF6EC"/>
+  <text x="750" y="39" text-anchor="middle" font-size="13">Privacy &amp; governance: audio off · retention 0 · redaction before storage · no session content on any hosted server · local history in one file outside the repo · no keys in the browser · consent once (P2 demo)</text>
+
+  <!-- Candidate -->
+  <circle cx="70" cy="118" r="14" class="box" fill="#fff"/>
+  <path class="line" d="M70 132 V178 M48 150 H92 M70 178 L52 210 M70 178 L88 210"/>
+  <text x="70" y="232" text-anchor="middle" class="s">Candidate</text>
+  <text x="70" y="246" text-anchor="middle" class="s">(owner locally,</text>
+  <text x="70" y="260" text-anchor="middle" class="s">or demo visitor, P2)</text>
+  <line x1="98" y1="150" x2="168" y2="150" class="line" marker-end="url(#arr)"/>
+  <text x="133" y="140" text-anchor="middle" class="lbl">voice,</text>
+  <text x="133" y="170" text-anchor="middle" class="lbl">consent (P2)</text>
+
+  <!-- Browser UI (user-facing) -->
+  <rect x="170" y="78" width="380" height="194" rx="10" class="box" fill="#E3F0FF"/>
+  <text x="186" y="98" class="tag">USER-FACING · [OURS]</text>
+  <text x="186" y="120" class="t">Browser UI (Next.js page)</text>
+  <text x="186" y="146">① Consent screen (P2 demo only, versioned)</text>
+  <text x="186" y="170">② Mic + live transcript</text>
+  <text x="206" y="186" class="s">ElevenLabs React SDK, onMessage events</text>
+  <text x="186" y="210">③ Feedback per answer + session summary</text>
+  <text x="186" y="234">④ Local: history list, delete, clear</text>
+  <text x="186" y="258" class="s">P1 bare page on 127.0.0.1 · P2 chat UI + orb + typing</text>
+
+  <!-- Browser storage -->
+  <g>
+    <path d="M10 298 V372 A76 13 0 0 0 162 372 V298" class="box" fill="#E3F0FF"/>
+    <ellipse cx="86" cy="298" rx="76" ry="13" class="box" fill="#CFE3FB"/>
+    <text x="86" y="322" text-anchor="middle" class="tag">YOUR LAPTOP · [OURS]</text>
+    <text x="86" y="338" text-anchor="middle" font-weight="bold" font-size="11">history.json (FileStore)</text>
+    <text x="86" y="353" text-anchor="middle" class="s">outside the repo, redacted</text>
+    <text x="86" y="367" text-anchor="middle" class="s">records only, 90-day prune</text>
+  </g>
+
+  <path d="M560 548 H130 V388" class="dash" marker-end="url(#arr)"/>
+  <text x="470" y="566" class="lbl">store.save / list (local only)</text>
+
+  <!-- ElevenLabs agent runtime (LLM) -->
+  <ellipse cx="965" cy="178" rx="235" ry="110" class="box" fill="#EFE6FF"/>
+  <text x="965" y="100" text-anchor="middle" class="tag">LLM · (VENDOR: ElevenLabs)</text>
+  <text x="965" y="122" text-anchor="middle" class="t">ElevenLabs agent runtime</text>
+  <text x="965" y="150" text-anchor="middle">speech-to-text  →  Claude Sonnet 5.5  →  text-to-speech</text>
+  <text x="965" y="174" text-anchor="middle" class="s">interviewer prompt rendered from the guide</text>
+  <text x="965" y="190" text-anchor="middle" class="s">asks 1 question, ≤2 follow-ups aimed at missing parts</text>
+  <text x="965" y="214" text-anchor="middle" class="s">two agents: local (P1, 900 s, question + past_gaps)</text>
+  <text x="965" y="230" text-anchor="middle" class="s">demo (P2, 240 s, no variables) · auth required · audio off · retention 0</text>
+  <text x="965" y="254" text-anchor="middle" class="s">fallback model: Haiku 4.5 if the pause feels slow</text>
+
+  <!-- Browser <-> agent -->
+  <line x1="552" y1="150" x2="728" y2="150" class="line" marker-start="url(#arr)" marker-end="url(#arr)"/>
+  <text x="640" y="128" text-anchor="middle" class="lbl">WebSocket voice</text>
+  <text x="640" y="170" text-anchor="middle" class="lbl">in: signedUrl (+ local vars)</text>
+  <text x="640" y="185" text-anchor="middle" class="lbl">out: agent voice,</text>
+  <text x="640" y="200" text-anchor="middle" class="lbl">transcript events</text>
+
+  <!-- Agent system tools -->
+  <rect x="1262" y="96" width="218" height="104" rx="8" class="box" fill="#F2F2F2"/>
+  <text x="1274" y="114" class="tag">TOOL CALLS · (VENDOR)</text>
+  <text x="1274" y="136" class="t" font-size="13">Agent system tools</text>
+  <text x="1274" y="160" class="s">end_call: after 2nd follow-up</text>
+  <text x="1274" y="178" class="s">skip turn / "mm-hm, go on"</text>
+  <text x="1274" y="193" class="s">for pauses mid-story [spike]</text>
+  <line x1="1196" y1="160" x2="1260" y2="150" class="line" marker-end="url(#arr)"/>
+  <text x="1228" y="146" text-anchor="middle" class="lbl">calls</text>
+
+  <!-- Start route -->
+  <rect x="150" y="380" width="300" height="152" rx="8" class="box" fill="#ffffff"/>
+  <text x="162" y="398" class="tag">OUR SERVER · [OURS]</text>
+  <text x="162" y="420" class="t">Start route</text>
+  <text x="162" y="440" class="s">POST /api/session/start</text>
+  <text x="162" y="458" class="s">in: {}  · mode from APP_MODE env (server)</text>
+  <text x="162" y="474" class="s">out: { signedUrl, question, pastGaps? }</text>
+  <text x="162" y="494" class="s">· local: pick question, pastGaps(store)</text>
+  <text x="162" y="510" class="s">· demo (P2): daily cap check (15/day)</text>
+  <text x="162" y="526" class="s">· no owner key: hosted app is demo only</text>
+  <line x1="290" y1="274" x2="290" y2="378" class="line" marker-end="url(#arr)"/>
+  <line x1="330" y1="378" x2="330" y2="274" class="line" marker-end="url(#arr)"/>
+  <text x="282" y="320" text-anchor="end" class="lbl">1. "Start"</text>
+  <text x="282" y="334" text-anchor="end" class="lbl">{}</text>
+  <text x="338" y="320" class="lbl">signedUrl</text>
+  <text x="338" y="334" class="lbl">(+ question)</text>
+
+  <!-- Finish route -->
+  <rect x="560" y="380" width="360" height="172" rx="8" class="box" fill="#ffffff"/>
+  <text x="572" y="398" class="tag">OUR SERVER · [OURS]</text>
+  <text x="572" y="420" class="t">Finish route</text>
+  <text x="572" y="440" class="s">POST /api/session/finish</text>
+  <text x="572" y="458" class="s">in: { conversationId } only</text>
+  <text x="572" y="474" class="s">out: { record, top_fixes, summary }</text>
+  <text x="572" y="494" class="s">· verify: agent matches APP_MODE, call ended</text>
+  <text x="572" y="510" class="s">· never accepts transcript text from the browser</text>
+  <text x="572" y="526" class="s">· demo (P2): processed once, NullStore saves nothing</text>
+  <text x="572" y="542" class="s">· local: store.save(record) → history.json</text>
+  <line x1="470" y1="274" x2="606" y2="378" class="line" marker-end="url(#arr)"/>
+  <line x1="640" y1="378" x2="504" y2="274" class="line" marker-end="url(#arr)"/>
+  <text x="492" y="294" text-anchor="end" class="lbl">2. "Finished"</text>
+  <text x="492" y="308" text-anchor="end" class="lbl">conversationId</text>
+  <text x="582" y="300" class="lbl">record, fixes,</text>
+  <text x="582" y="314" class="lbl">summary</text>
+
+  <!-- ElevenLabs REST API -->
+  <rect x="1030" y="380" width="450" height="172" rx="8" class="box" fill="#F2F2F2"/>
+  <text x="1042" y="398" class="tag">API · (VENDOR: ElevenLabs)</text>
+  <text x="1042" y="420" class="t">ElevenLabs REST API</text>
+  <text x="1042" y="442" class="s">GET /convai/conversation/get-signed-url</text>
+  <text x="1056" y="458" class="s">in: agent_id + server key → out: signed_url (15 min)</text>
+  <text x="1042" y="480" class="s">GET /convai/conversations/{id}</text>
+  <text x="1056" y="496" class="s">out: transcript[ role, message, time_in_call_secs ], metadata</text>
+  <text x="1042" y="518" class="s">DELETE /convai/conversations/{id}  [spike]</text>
+  <text x="1056" y="534" class="s">removes the call right after scoring</text>
+  <path d="M1180 378 L1060 288" class="dash"/>
+  <text x="1128" y="320" class="lbl">same conversation store</text>
+
+  <!-- Start -> signed URL (routed above Finish) -->
+  <path d="M430 378 V352 H1120 V378" class="line" marker-end="url(#arr)"/>
+  <text x="790" y="346" text-anchor="middle" class="lbl">get-signed-url (agent_id) → signed_url</text>
+
+  <!-- Finish <-> ElevenLabs API -->
+  <line x1="922" y1="420" x2="1028" y2="420" class="line" marker-end="url(#arr)"/>
+  <text x="975" y="414" text-anchor="middle" class="lbl">GET {id}</text>
+  <line x1="1028" y1="452" x2="922" y2="452" class="line" marker-end="url(#arr)"/>
+  <text x="975" y="446" text-anchor="middle" class="lbl">transcript[]</text>
+  <line x1="922" y1="500" x2="1028" y2="500" class="line" marker-end="url(#arr)"/>
+  <text x="975" y="494" text-anchor="middle" class="lbl">DELETE {id}</text>
+
+  <!-- Guide file -->
+  <path d="M30 660 H190 L215 685 V810 H30 Z" class="box" fill="#ffffff"/>
+  <path d="M190 660 V685 H215" class="line"/>
+  <text x="42" y="680" class="tag">CONFIG · [OURS]</text>
+  <text x="42" y="702" font-weight="bold">guides/</text>
+  <text x="42" y="718" font-weight="bold">behavioral.yaml</text>
+  <text x="42" y="740" class="s">questions, required parts,</text>
+  <text x="42" y="756" class="s">probes, fixed_probes</text>
+  <text x="42" y="776" class="s">→ interviewer prompt for</text>
+  <text x="42" y="792" class="s">both agents + the eval</text>
+  <line x1="150" y1="658" x2="200" y2="534" class="line" marker-end="url(#arr)"/>
+  <text x="120" y="600" text-anchor="middle" class="lbl">question +</text>
+  <text x="120" y="614" text-anchor="middle" class="lbl">rubric</text>
+
+  <!-- Redis group -->
+  <rect x="250" y="640" width="330" height="220" rx="10" class="dash" fill="#FAFAFA"/>
+  <text x="262" y="660" class="tag">DATA STORE · (VENDOR: Upstash Redis) · P2 only</text>
+  <text x="262" y="846" class="s">counters and flags only, no session content</text>
+  <g>
+    <path d="M270 682 V790 A65 14 0 0 0 400 790 V682" class="box" fill="#E6E6E6"/>
+    <ellipse cx="335" cy="682" rx="65" ry="14" class="box" fill="#D4D4D4"/>
+    <text x="335" y="716" text-anchor="middle" font-weight="bold">demo:&lt;date&gt;</text>
+    <text x="335" y="738" text-anchor="middle" class="s">INCR → count</text>
+    <text x="335" y="754" text-anchor="middle" class="s">cap 15/day</text>
+    <text x="335" y="770" text-anchor="middle" class="s">expires in 2 days</text>
+  </g>
+  <g>
+    <path d="M425 682 V790 A65 14 0 0 0 555 790 V682" class="box" fill="#E6E6E6"/>
+    <ellipse cx="490" cy="682" rx="65" ry="14" class="box" fill="#D4D4D4"/>
+    <text x="490" y="716" text-anchor="middle" font-weight="bold">processed:&lt;id&gt;</text>
+    <text x="490" y="738" text-anchor="middle" class="s">SET NX → ok or</text>
+    <text x="490" y="754" text-anchor="middle" class="s">"already processed"</text>
+    <text x="490" y="770" text-anchor="middle" class="s">expires in 7 days</text>
+  </g>
+
+  <!-- Start -> counter -->
+  <line x1="240" y1="534" x2="315" y2="666" class="line" marker-end="url(#arr)"/>
+  <text x="288" y="580" class="lbl">INCR today →</text>
+  <text x="288" y="594" class="lbl">count or "cap hit"</text>
+
+  <!-- Finish -> processed -->
+  <line x1="640" y1="554" x2="510" y2="666" class="line" marker-end="url(#arr)"/>
+  <text x="586" y="616" class="lbl">SET NX id (once)</text>
+
+  <!-- Guardrails diamond -->
+  <path d="M860 640 L985 765 L860 890 L735 765 Z" class="box" fill="#FFF6D6"/>
+  <text x="860" y="690" text-anchor="middle" class="tag">GUARDRAILS · [OURS]</text>
+  <text x="860" y="712" text-anchor="middle" font-weight="bold">Redaction + metrics</text>
+  <text x="860" y="738" text-anchor="middle" class="s">pass 1: emails, phones,</text>
+  <text x="860" y="753" text-anchor="middle" class="s">SENSITIVE_TERMS, numbers</text>
+  <text x="860" y="768" text-anchor="middle" class="s">→ [NUM%] [NUM$] [NUM]</text>
+  <text x="860" y="790" text-anchor="middle" class="s">pass 2: names → [PERSON]</text>
+  <text x="860" y="812" text-anchor="middle" class="s">computeMetrics():</text>
+  <text x="860" y="827" text-anchor="middle" class="s">duration, words, filler</text>
+  <line x1="790" y1="554" x2="830" y2="668" class="line" marker-start="url(#arr)" marker-end="url(#arr)"/>
+  <text x="822" y="596" class="lbl">raw → redacted</text>
+
+  <!-- Claude scorer -->
+  <ellipse cx="1240" cy="765" rx="225" ry="115" class="box" fill="#EFE6FF"/>
+  <text x="1240" y="680" text-anchor="middle" class="tag">LLM · (VENDOR: Anthropic API)</text>
+  <text x="1240" y="702" text-anchor="middle" class="t">Claude Sonnet 5.5 scorer</text>
+  <text x="1240" y="722" text-anchor="middle" class="s">one structured-output call per session</text>
+  <text x="1240" y="748" text-anchor="middle" class="s">in: redacted transcript + guide rubric</text>
+  <text x="1240" y="772" text-anchor="middle" class="s">out: record JSON per answer (STAR, metric type,</text>
+  <text x="1240" y="788" text-anchor="middle" class="s">gaps, follow-ups + gap targeted), top 1-2 fixes,</text>
+  <text x="1240" y="804" text-anchor="middle" class="s">session summary, person names spotted</text>
+  <text x="1240" y="830" text-anchor="middle" class="s">never trained on (API terms) · refusal handled</text>
+  <line x1="900" y1="554" x2="1080" y2="684" class="line" marker-end="url(#arr)"/>
+  <line x1="1060" y1="704" x2="880" y2="574" class="line" marker-end="url(#arr)"/>
+  <text x="1000" y="600" class="lbl">redacted transcript</text>
+  <text x="880" y="652" class="lbl">record JSON</text>
+
+  <!-- Eval lane -->
+  <rect x="510" y="912" width="970" height="252" rx="10" class="dash" fill="#FBFBFF"/>
+  <text x="526" y="934" class="tag">OFFLINE EVAL · [OURS] scripts/eval.ts, run from a laptop, not part of the live app</text>
+
+  <path d="M530 960 H690 L712 982 V1078 H530 Z" class="box" fill="#ffffff"/>
+  <text x="542" y="984" font-weight="bold">eval/answers.json</text>
+  <text x="542" y="1004" class="s">12 made-up answers,</text>
+  <text x="542" y="1020" class="s">each with a known_gap</text>
+  <text x="542" y="1040" class="s">(no real sessions)</text>
+
+  <ellipse cx="845" cy="1020" rx="112" ry="62" class="box" fill="#EFE6FF"/>
+  <text x="845" y="996" text-anchor="middle" font-weight="bold">Claude Sonnet 5.5</text>
+  <text x="845" y="1012" text-anchor="middle" class="s">interviewer prompt, text mode</text>
+  <text x="845" y="1030" text-anchor="middle" class="s">out: follow-up +</text>
+  <text x="845" y="1046" text-anchor="middle" class="s">targeted_gap</text>
+  <line x1="714" y1="1015" x2="731" y2="1015" class="line" marker-end="url(#arr)"/>
+
+  <rect x="745" y="1104" width="200" height="40" rx="6" class="box" fill="#ffffff"/>
+  <text x="845" y="1122" text-anchor="middle" class="s">fixed_probes: seeded pick</text>
+  <text x="845" y="1137" text-anchor="middle" class="s">(baseline, frozen first)</text>
+
+  <ellipse cx="1110" cy="1020" rx="118" ry="62" class="box" fill="#EFE6FF"/>
+  <text x="1110" y="992" text-anchor="middle" font-weight="bold">Claude Opus 5.5 judge</text>
+  <text x="1110" y="1010" text-anchor="middle" class="s">in: answer + both follow-ups,</text>
+  <text x="1110" y="1026" text-anchor="middle" class="s">shuffled, unlabeled</text>
+  <text x="1110" y="1044" text-anchor="middle" class="s">out: real gap / generic</text>
+  <text x="1110" y="1060" text-anchor="middle" class="s">+ which gap</text>
+  <line x1="958" y1="1020" x2="990" y2="1020" class="line" marker-end="url(#arr)"/>
+  <path d="M946 1120 H1030 V1084" class="line" marker-end="url(#arr)"/>
+
+  <path d="M1262 960 H1440 L1465 985 V1072 H1262 Z" class="box" fill="#ffffff"/>
+  <text x="1274" y="984" font-weight="bold">eval/results.md</text>
+  <text x="1274" y="1004" class="s">adaptive X% vs fixed Y%</text>
+  <text x="1274" y="1020" class="s">known-gap hit rate</text>
+  <text x="1274" y="1036" class="s">judge vs owner agreement</text>
+  <text x="1274" y="1054" class="s">→ README table</text>
+  <line x1="1229" y1="1015" x2="1260" y2="1015" class="line" marker-end="url(#arr)"/>
+
+  <rect x="1262" y="1104" width="203" height="40" rx="6" class="box" fill="#B9E7B9"/>
+  <text x="1363" y="1122" text-anchor="middle" font-weight="bold" font-size="11">Human check: owner</text>
+  <text x="1363" y="1137" text-anchor="middle" class="s">20 hand labels</text>
+  <line x1="1363" y1="1102" x2="1363" y2="1074" class="line" marker-end="url(#arr)"/>
+
+  <!-- Legend -->
+  <rect x="40" y="1000" width="440" height="164" rx="8" class="box" fill="#ffffff"/>
+  <text x="54" y="1022" font-weight="bold">Legend</text>
+  <rect x="54" y="1036" width="34" height="20" rx="4" class="box" fill="#E3F0FF"/>
+  <text x="96" y="1051" class="s">User-facing</text>
+  <ellipse cx="71" cy="1074" rx="17" ry="11" class="box" fill="#EFE6FF"/>
+  <text x="96" y="1079" class="s">LLM (model call)</text>
+  <rect x="54" y="1092" width="34" height="20" rx="4" class="box" fill="#ffffff"/>
+  <text x="96" y="1107" class="s">Our code or file [OURS]</text>
+  <rect x="54" y="1120" width="34" height="20" rx="4" class="box" fill="#F2F2F2"/>
+  <text x="96" y="1135" class="s">Vendor API or tool (VENDOR)</text>
+  <path d="M290 1034 L304 1046 L290 1058 L276 1046 Z" class="box" fill="#FFF6D6"/>
+  <text x="314" y="1051" class="s">Guardrail</text>
+  <path d="M278 1070 V1086 A12 4 0 0 0 302 1086 V1070" class="box" fill="#E6E6E6"/>
+  <ellipse cx="290" cy="1070" rx="12" ry="4" class="box" fill="#D4D4D4"/>
+  <text x="314" y="1083" class="s">Data store</text>
+  <rect x="276" y="1100" width="28" height="18" rx="4" class="box" fill="#B9E7B9"/>
+  <text x="314" y="1113" class="s">Human in the loop</text>
+  <text x="54" y="1156" class="lbl">Arrow labels: request → response. [spike] = checked in T1. P1 = local, P2 = demo. (v3)</text>
+</svg>

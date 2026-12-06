@@ -1,0 +1,31 @@
+# Secrets and env (never commit)
+.env*
+!.env.example
+
+# Private working docs, denylist, spike scratch
+private/
+.scratch/
+
+# Session history and exports (history lives outside the repo; these are belt and braces)
+history.json
+*.history.json
+exports/
+export/
+*.export.json
+
+# Next.js / Node
+node_modules/
+.next/
+out/
+build/
+*.tsbuildinfo
+next-env.d.ts
+
+# Tooling
+.vercel
+.DS_Store
+*.log
+coverage/
+
+# Local agent tooling
+.claude/
