@@ -24,7 +24,7 @@ describe("pastGaps", () => {
     const history = [makeRecord({ id: "a", gaps: ["tradeoff", "result"] })];
     expect(pastGaps(history).gaps).toEqual(["result", "tradeoff"]);
     expect(interviewerPastGaps(history, label)).toBe(
-      "Last session, these were missing: a measurable result linked to the action; the tradeoff they made.",
+      "Last session, these were weak or missing: a measurable result linked to the action; the tradeoff they made.",
     );
   });
 
@@ -64,8 +64,8 @@ describe("pastGaps", () => {
 
   it("the interviewer never gets delivery gaps; the scoring call does", () => {
     const history = [makeRecord({ id: "a", gaps: ["headline", "length", "structure", "own_decision"] })];
-    expect(interviewerPastGaps(history, label)).toBe("Last session, these were missing: their own decision, not the team's.");
-    expect(scoringPastGaps(history, label)).toContain("a one-beat headline up front");
+    expect(interviewerPastGaps(history, label)).toBe("Last session, these were weak or missing: their own decision, not the team's.");
+    expect(scoringPastGaps(history, label)).toContain("a one-beat headline that answers the question");
   });
 
   it("only delivery gaps last time: empty for the interviewer", () => {

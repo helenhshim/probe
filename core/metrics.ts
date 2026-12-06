@@ -1,5 +1,5 @@
 // Delivery metrics computed in code, never by the model (TDD section 5).
-import type { Computed } from "./schema";
+import type { Computed, CriterionScore, Level } from "./schema";
 
 /**
  * One transcript turn, in our own shape. T3 maps the ElevenLabs transcript
@@ -88,4 +88,31 @@ export function renderTranscript(turns: Turn[]): string {
   return turns
     .map((t) => `${t.role === "interviewer" ? "Interviewer" : "Candidate"}${t.typed ? " [typed]" : ""}: ${t.text}`)
     .join("\n");
+}
+
+/**
+ * Length graded by code. missing: a length gap (see isLengthGap). strong: words within a
+ * quarter of the target and time no more than a quarter over. partial: anything between.
+ */
+export function lengthLevel(c: Computed, target: { words: number; seconds: number }): Level {
+  if (isLengthGap(c, target)) return "missing";
+  const wordsOk = c.word_count >= target.words * 0.75 && c.word_count <= target.words * 1.25;
+  const timeOk = c.duration_sec <= target.seconds * 1.25;
+  return wordsOk && timeOk ? "strong" : "partial";
+}
+
+/** The length criterion as stored, with the numbers as evidence. */
+export function lengthCriterion(c: Computed, target: { words: number; seconds: number }): CriterionScore {
+  const level = lengthLevel(c, target);
+  const why =
+    level === "strong"
+      ? "Close to the target length."
+      : c.word_count < target.words
+        ? "Shorter than the target; add the missing detail."
+        : "Longer than the target; cut setup and repetition.";
+  return {
+    level,
+    evidence: `${c.word_count} words in ${c.duration_sec} seconds (target about ${target.words} words, ${target.seconds} seconds)`,
+    why,
+  };
 }

@@ -2,9 +2,9 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { renderRubric, type Guide, type Question } from "./guide";
-import { answerMetrics, isLengthGap, renderTranscript, type Turn } from "./metrics";
+import { answerMetrics, lengthCriterion, renderTranscript, type Turn } from "./metrics";
 import { redactModelText, redactPass1, redactPass2 } from "./redact";
-import { ScoreOutput, SessionRecord, type GapId } from "./schema";
+import { GAP_IDS, ScoreOutput, SessionRecord, type CriterionScore, type Criteria } from "./schema";
 
 export const SCORING_MODEL = "claude-sonnet-5-5";
 
@@ -25,15 +25,18 @@ export function transcriptForScoring(turns: Turn[], sensitiveTerms: string[]): s
 }
 
 export function scoringSystemPrompt(guide: Guide): string {
-  return `You score one mock behavioral interview for a product manager candidate. The interview has already ended. You only read and score; you never talk to the candidate.
+  return `You grade one mock behavioral interview for a product manager candidate. The interview has already ended. You only read and grade; you never talk to the candidate.
 
-The rubric. A gap is a part the main answer is missing or does weakly:
+The rubric. Grade every part strong, partial or missing:
 ${renderRubric(guide)}
 
-How to score:
-- Return exactly one entry in "answers", for the question asked. Judge the candidate's main answer (before the first follow-up) for the gaps, and use the follow-up answers only to judge approach, result, own_decision and tradeoff.
-- "star": which of situation, task, action and result the main answer covers.
+How to grade:
+- Return exactly one entry in "answers", for the question asked. Grade headline, clarity and structure on the candidate's main answer (before the first follow-up). Grade approach, result, own_decision and tradeoff on the main answer plus the follow-up answers. Length is graded by code, so it is not in your output.
+- Judge the answer against what the question tests (given with the question). An answer that tells a good story but doesn't answer the question asked is at best partial on headline.
+- For each criterion in "criteria": "level"; "evidence", a short quote of at most 25 words copied from the transcript that shows the level ("" when missing); and "why", one plain sentence.
+- "par": which of problem, action and result the main answer covers.
 - "metric": whether the candidate named a measurable result, and its type. Numbers in the transcript are already masked as [NUM], [NUM%] and [NUM$]; a placeholder still counts as a metric.
+- "suggested_headline": one or two sentences the candidate could have opened with, built from their own words and outcome, that answer the question asked. Keep placeholders like [NUM%] as they are.
 - "follow_ups": each question the interviewer asked after the opening question, word for word, with the gap it targeted (approach, result, own_decision, tradeoff or clarity), or null if it targeted none.
 - "top_fixes": the 1 or 2 most useful fixes, each one short, plain sentence the candidate can act on next time ("Lead with the result in one sentence.").
 - "story_label": 3 to 6 neutral words naming what the story was about. No names, companies, products or numbers.
@@ -44,6 +47,7 @@ How to score:
 
 export function scoringUserMessage(question: Question, pastGapsText: string, redactedTranscript: string): string {
   return `<question id="${question.id}">${question.text}</question>
+<what_it_tests>${question.tests}</what_it_tests>
 <past_gaps>${pastGapsText}</past_gaps>
 <transcript>
 ${redactedTranscript}
@@ -101,8 +105,8 @@ export type SessionMeta = {
 
 /**
  * Build the record we keep: pass 2 on every text field Claude wrote and on the transcript,
- * code-computed metrics, the length gap set by code, top_fixes capped at 2, and no
- * person_names. Throws if the result doesn't validate.
+ * code-computed metrics, length graded by code, gaps derived from the levels (anything
+ * below strong), top_fixes capped at 2, and no person_names. Throws if it doesn't validate.
  */
 export function buildRecord(args: {
   meta: SessionMeta;
@@ -118,18 +122,21 @@ export function buildRecord(args: {
   const model = (s: string) => redactModelText(s, names, sensitiveTerms);
   const computed = answerMetrics(turns, callEndSec);
   const transcript = redactPass2(transcriptForScoring(turns, sensitiveTerms), names);
-  const lengthGap = isLengthGap(computed, guide.length_target);
+  const length = lengthCriterion(computed, guide.length_target);
+  const redactCriterion = (c: CriterionScore): CriterionScore => ({ ...c, evidence: model(c.evidence), why: model(c.why) });
 
   const answers = output.answers.slice(0, 1).map((a) => {
-    const gaps = new Set<GapId>(a.gaps.filter((g) => g !== "length"));
-    if (lengthGap) gaps.add("length");
+    const criteria = Object.fromEntries(
+      Object.entries({ ...a.criteria, length }).map(([id, c]) => [id, redactCriterion(c)]),
+    ) as Criteria;
     return {
       question_id: question.id,
       story_label: model(a.story_label),
-      star: a.star,
-      own_decision_stated: a.own_decision_stated,
+      par: a.par,
       metric: a.metric,
-      gaps: [...gaps],
+      criteria,
+      gaps: GAP_IDS.filter((id) => criteria[id].level !== "strong"),
+      suggested_headline: model(a.suggested_headline),
       follow_ups: a.follow_ups.map((f) => ({ text: model(f.text), targeted_gap: f.targeted_gap })),
       top_fixes: a.top_fixes.slice(0, 2).map(model),
       computed,

@@ -8,16 +8,26 @@ const guide = loadGuide();
 const question = guide.questions[0];
 const TERMS = ["Acme Robotics"];
 
+const crit = (level: "strong" | "partial" | "missing", evidence: string, why: string) => ({ level, evidence, why });
+
 const OUTPUT: ScoreOutput = {
   summary: "Dana Whitfield came up a lot. Good structure; lead with the result. Reach dana.w@example.com.",
   answers: [
     {
       question_id: question.id,
       story_label: "pausing a mobile launch at Acme Robotics",
-      star: { situation: true, task: false, action: true, result: true },
-      own_decision_stated: true,
+      par: { problem: true, action: true, result: true },
       metric: { mentioned: true, type: "currency" },
-      gaps: ["headline", "tradeoff", "length"],
+      criteria: {
+        headline: crit("partial", "so at [TERM] I decided to pause the mobile launch", "The outcome comes late."),
+        clarity: crit("strong", "crash rates were [NUM%] on older phones", "Easy to follow."),
+        structure: crit("strong", "", "Problem, action, result in order."),
+        approach: crit("strong", "I chose a staged rollout", "Clear approach."),
+        result: crit("strong", "It saved about [NUM$] in support costs", "Concrete result."),
+        own_decision: crit("strong", "I decided to pause", "Owns the call."),
+        tradeoff: crit("missing", "", "Never says what Dana Whitfield or Priya gave up."),
+      },
+      suggested_headline: "I paused our mobile launch over Priya's objection and a staged rollout saved [NUM$].",
       follow_ups: [{ text: "Why not ship to newer phones first, like Priya suggested?", targeted_gap: "approach" }],
       top_fixes: ["Lead with the result.", "Say what Dana gave up.", "A third fix that should be dropped."],
     },
@@ -67,6 +77,8 @@ describe("scoreTranscript", () => {
     expect(params).not.toHaveProperty("thinking");
     expect(params).not.toHaveProperty("temperature");
     expect(JSON.stringify(params.messages)).not.toContain("example.com");
+    expect(JSON.stringify(params.messages)).toContain(question.tests);
+    expect(String(params.system)).toContain("strong:");
   });
 
   it("returns a refusal error", async () => {
@@ -111,29 +123,46 @@ describe("buildRecord", () => {
     expect(JSON.stringify(record)).not.toContain("person_names");
   });
 
-  it("caps top_fixes at 2 and fills metrics from code", () => {
+  it("caps top_fixes at 2, fills metrics from code and keeps par", () => {
     const a = record.answers[0];
     expect(a.top_fixes).toEqual(["Lead with the result.", "Say what [PERSON] gave up."]);
     expect(a.computed.duration_sec).toBe(64);
     expect(a.computed.typed_turns).toBe(0);
+    expect(a.par).toEqual({ problem: true, action: true, result: true });
   });
 
-  it("sets the length gap from the metrics, overriding the model", () => {
-    // a ~40-word main answer is under a third of the 300-word target, so length is a gap
-    expect(record.answers[0].gaps).toContain("length");
-    const long = buildRecord({
-      meta: { id: "s2", created_at: "2026-06-15T12:00:00.000Z", mode: "local", interviewer_model: "m" },
-      guide,
-      question,
-      output: OUTPUT,
-      turns: [
-        { role: "interviewer", text: "Q?", timeSec: 0 },
-        { role: "candidate", text: Array(280).fill("word").join(" "), timeSec: 2 },
-      ],
-      callEndSec: 120,
-      sensitiveTerms: [],
-    });
-    expect(long.answers[0].gaps).not.toContain("length");
+  it("grades length in code and derives gaps from every criterion below strong", () => {
+    const a = record.answers[0];
+    // a ~40-word main answer is under a third of the 300-word target
+    expect(a.criteria.length.level).toBe("missing");
+    expect(a.criteria.length.evidence).toMatch(/^\d+ words in 64 seconds/);
+    expect(a.gaps).toEqual(["headline", "length", "tradeoff"]);
+  });
+
+  it("length is strong near the target and partial when noticeably off", () => {
+    const withWords = (n: number) =>
+      buildRecord({
+        meta: { id: `w${n}`, created_at: "2026-06-15T12:00:00.000Z", mode: "local", interviewer_model: "m" },
+        guide,
+        question,
+        output: OUTPUT,
+        turns: [
+          { role: "interviewer", text: "Q?", timeSec: 0 },
+          { role: "candidate", text: Array(n).fill("word").join(" "), timeSec: 2 },
+        ],
+        callEndSec: 112,
+        sensitiveTerms: [],
+      }).answers[0];
+    expect(withWords(300).criteria.length.level).toBe("strong");
+    expect(withWords(300).gaps).not.toContain("length");
+    expect(withWords(180).criteria.length.level).toBe("partial");
+    expect(withWords(180).gaps).toContain("length");
+  });
+
+  it("masks names in evidence, reasons and the suggested headline", () => {
+    const a = record.answers[0];
+    expect(a.criteria.tradeoff.why).toBe("Never says what [PERSON] or [PERSON] gave up.");
+    expect(a.suggested_headline).toBe("I paused our mobile launch over [PERSON]'s objection and a staged rollout saved [NUM$].");
   });
 
   it("leaks no name, email, phone, private term or number value anywhere", () => {

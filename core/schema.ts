@@ -27,19 +27,46 @@ export const FollowUp = z.object({
   targeted_gap: ProbedGapId.nullable(),
 });
 
-/** What Claude scores for one answer. Code fills in everything else. */
+/** How well an answer meets one criterion. Anything below strong counts as a gap. */
+export const LEVELS = ["strong", "partial", "missing"] as const;
+export const Level = z.enum(LEVELS);
+export type Level = z.infer<typeof Level>;
+
+/** One rubric criterion, graded with evidence. */
+export const CriterionScore = z.object({
+  level: Level,
+  /** A short quote from the redacted transcript; "" when missing. */
+  evidence: z.string(),
+  /** One plain sentence. */
+  why: z.string(),
+});
+export type CriterionScore = z.infer<typeof CriterionScore>;
+
+/** The 7 criteria Claude grades. Fixed keys, so the output must grade each exactly once. */
+export const ModelCriteria = z.object({
+  headline: CriterionScore,
+  clarity: CriterionScore,
+  structure: CriterionScore,
+  approach: CriterionScore,
+  result: CriterionScore,
+  own_decision: CriterionScore,
+  tradeoff: CriterionScore,
+});
+export const MODEL_GRADED_IDS = Object.keys(ModelCriteria.shape) as Exclude<GapId, "length">[];
+
+/** All 8 criteria. Code grades length from the metrics. */
+export const Criteria = ModelCriteria.extend({ length: CriterionScore });
+export type Criteria = z.infer<typeof Criteria>;
+
+/** What Claude returns for one answer. Code fills in everything else. */
 export const ScoredAnswer = z.object({
   question_id: z.string(),
   story_label: z.string(),
-  star: z.object({
-    situation: z.boolean(),
-    task: z.boolean(),
-    action: z.boolean(),
-    result: z.boolean(),
-  }),
-  own_decision_stated: z.boolean(),
+  par: z.object({ problem: z.boolean(), action: z.boolean(), result: z.boolean() }),
   metric: z.object({ mentioned: z.boolean(), type: MetricType.nullable() }),
-  gaps: z.array(GapId),
+  criteria: ModelCriteria,
+  /** The candidate's opening line, rewritten from their own words. */
+  suggested_headline: z.string(),
   follow_ups: z.array(FollowUp),
   top_fixes: z.array(z.string()),
 });
@@ -65,6 +92,9 @@ export const Computed = z.object({
 export type Computed = z.infer<typeof Computed>;
 
 export const AnswerRecord = ScoredAnswer.extend({
+  criteria: Criteria,
+  /** Derived in code: every criterion below strong. */
+  gaps: z.array(GapId),
   top_fixes: z.array(z.string()).max(2),
   computed: Computed,
   redacted_transcript: z.string(),

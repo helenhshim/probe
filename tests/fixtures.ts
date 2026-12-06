@@ -1,12 +1,20 @@
 // Made-up test data only. No real sessions, people, companies or stories.
 import type { Turn } from "../core/metrics";
-import type { GapId, SessionRecord } from "../core/schema";
+import { GAP_IDS, type Criteria, type CriterionScore, type GapId, type SessionRecord } from "../core/schema";
 
 export const NOW = new Date("2026-06-15T12:00:00.000Z");
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function daysAgo(days: number, from: Date = NOW): string {
   return new Date(from.getTime() - days * DAY_MS).toISOString();
+}
+
+const STRONG: CriterionScore = { level: "strong", evidence: "we shipped it", why: "Clear." };
+const PARTIAL: CriterionScore = { level: "partial", evidence: "it went well", why: "Vague." };
+
+/** Criteria where the given gaps are partial and the rest strong. */
+export function makeCriteria(gaps: GapId[] = []): Criteria {
+  return Object.fromEntries(GAP_IDS.map((id) => [id, gaps.includes(id) ? PARTIAL : STRONG])) as Criteria;
 }
 
 export function makeRecord(opts: {
@@ -30,10 +38,11 @@ export function makeRecord(opts: {
       {
         question_id: questionId,
         story_label: "pricing page experiment",
-        star: { situation: true, task: true, action: true, result: false },
-        own_decision_stated: true,
+        par: { problem: true, action: true, result: false },
         metric: { mentioned: false, type: null },
+        criteria: makeCriteria(opts.gaps),
         gaps: opts.gaps ?? [],
+        suggested_headline: "I ran a pricing page test that cut churn by [NUM%].",
         follow_ups: [{ text: "How did you know the test worked?", targeted_gap: "result" }],
         top_fixes: ["Lead with the result in one sentence."],
         computed: { duration_sec: 95, word_count: 240, filler_count: 3, typed_turns: 0 },

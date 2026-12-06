@@ -13,13 +13,17 @@ const Part = z.object({
   label: z.string().min(1),
   description: z.string().min(1),
   when: z.enum(["live", "after"]),
+  strong: z.string().min(1),
+  partial: z.string().min(1),
 });
 
 export const Guide = z
   .object({
     version: z.number().int(),
     demo_question_id: z.string(),
-    questions: z.array(z.object({ id: z.string().min(1), text: z.string().min(1) })).min(1),
+    questions: z
+      .array(z.object({ id: z.string().min(1), text: z.string().min(1), tests: z.string().min(1) }))
+      .min(1),
     required_parts: z.array(Part),
     probe_order: z.array(ProbedGapId),
     length_target: z.object({ words: z.number().positive(), seconds: z.number().positive() }),
@@ -100,9 +104,16 @@ export function renderFirstMessage(guide: Guide, vars?: PromptVars): string {
   return fill(guide.first_message, vars);
 }
 
-/** The rubric as plain text, for the scoring call. */
+/** The rubric as plain text, for the scoring call, with what strong and partial look like. */
 export function renderRubric(guide: Guide): string {
   return guide.required_parts
-    .map((p) => `- ${p.id} (${p.when === "live" ? "probed live" : "scored after the call"}): ${p.description}`)
+    .map((p) =>
+      [
+        `- ${p.id} (${p.when === "live" ? "probed live" : "scored after the call"}): ${p.description}`,
+        `  strong: ${p.strong}`,
+        `  partial: ${p.partial}`,
+        `  missing: neither of the above.`,
+      ].join("\n"),
+    )
     .join("\n");
 }

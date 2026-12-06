@@ -1,62 +1,88 @@
 # Interview guide: behavioral questions for product manager interviews.
 # Single source of truth for the interviewer prompt, the rubric and the eval's fixed probes.
 # core/guide.ts loads and validates this file.
-version: 2
+version: 3
 demo_question_id: conflict_decision
 
+# Each question says what it tests, so the grader judges the answer against the question asked.
 questions:
   - id: conflict_decision
     text: "Tell me about a time you made a call your team disagreed with."
+    tests: "How they made a call under disagreement: heard the other side, decided, and brought the team along."
   - id: ambiguous_problem
     text: "Tell me about a time you had to solve a problem with no clear owner or answer."
+    tests: "Ownership in ambiguity: how they framed the problem, picked a path and moved without being told."
   - id: prioritization
     text: "Tell me about a time you had to choose between two important things and could only do one."
+    tests: "Prioritization: the criteria they used, what they said no to, and how they explained it."
   - id: data_changed_mind
     text: "Tell me about a time data changed your mind about a product decision."
+    tests: "Using evidence: what they believed, what the data showed, and how the decision changed."
   - id: failed_launch
     text: "Tell me about a launch that didn't go the way you planned."
+    tests: "Owning a miss: what went wrong, their part in it, how they responded and what they learned."
   - id: influence_without_authority
     text: "Tell me about a time you got another team to do something they weren't planning to do."
+    tests: "Influence without authority: how they understood the other team's goals and earned the yes."
   - id: technical_tradeoff
     text: "Tell me about a technical tradeoff you made with your engineers."
+    tests: "Technical judgment: the options, the tradeoff they chose with engineers, and why."
 
-# The PM behavioral rubric. Each part is something a strong answer has.
-# A gap is a part the answer is missing.
+# The PM behavioral rubric. Each answer is graded strong, partial or missing on every part;
+# anything below strong is a gap.
 #   when: live   the interviewer may probe it during the call (in probe_order)
 #   when: after  scored after the call only (delivery), never probed live
+#   strong / partial anchor the grades; missing means neither applies.
+# Length is graded by code from the word count and duration, not by the model.
 required_parts:
   - id: headline
-    label: "a one-beat headline up front"
-    description: "Answers the question up front in one clear, short beat: what they did and how it turned out."
+    label: "a one-beat headline that answers the question"
+    description: "Answers the question asked, up front, in one clear beat: what they did and how it turned out."
     when: after
+    strong: "The first 1 or 2 sentences answer the question asked and state the outcome."
+    partial: "The answer comes, but only after setup, or it skips the outcome, or it drifts from the question."
   - id: clarity
     label: "clarity someone outside the team can follow"
     description: "Explains the concept so someone outside their team or domain can follow it. Plain words, little jargon."
     when: live
+    strong: "Plain words throughout; any key term is explained in a phrase."
+    partial: "Mostly followable, but one key term or step is jargon or skipped."
   - id: structure
     label: "problem, then action, then result, in order"
     description: "The problem and why it mattered, then what they did and how, then the result."
     when: after
+    strong: "Problem, action and result all present and in that order, with no backtracking."
+    partial: "All three present but out of order or tangled, or one is very thin."
   - id: length
     label: "a concise answer of about 2 minutes"
     description: "Concise. About 2 minutes, roughly 300 spoken words."
     when: after
+    strong: "Within a quarter of the target (about 225 to 375 words)."
+    partial: "Noticeably short or long, but not by more than half."
   - id: approach
     label: "how they solved it and why over the alternatives"
     description: "The approach they chose, why it beat the alternatives, and the key technical or product details."
     when: live
+    strong: "Explains how they solved it, names at least one alternative and why theirs was better."
+    partial: "Says what they did but not why, or names no alternative, or hand-waves the key detail."
   - id: result
     label: "a measurable result linked to the action"
     description: "A measurable outcome, ideally a number, and a clear link between their action and the result."
     when: live
+    strong: "Names a number or concrete outcome and ties it to what they did."
+    partial: "The outcome is vague (\"it went well\") or not tied to their action."
   - id: own_decision
     label: "their own decision, not the team's"
     description: "What they personally decided, as opposed to what the team did."
     when: live
+    strong: "Clearly says what they decided (\"I decided\", \"I chose\") and why."
+    partial: "Mostly \"we\"; their own call is implied but never stated."
   - id: tradeoff
     label: "the tradeoff they made"
     description: "What they gave up or what risk they accepted, and why."
     when: live
+    strong: "Names what they gave up or the risk they took, and why it was worth it."
+    partial: "Hints at a cost or risk without saying what it was or why they accepted it."
 
 # Priority order for live follow-ups. Must list exactly the parts with when: live.
 probe_order: [approach, result, own_decision, tradeoff, clarity]

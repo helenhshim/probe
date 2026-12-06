@@ -47,7 +47,7 @@ export function pastGapsText(past: PastGaps, label: (g: GapId) => string, only?:
   const gaps = only ? past.gaps.filter((g) => only.includes(g)) : past.gaps;
   if (past.sessions === 0 || gaps.length === 0) return "";
   const labels = list(gaps.map(label));
-  if (past.sessions === 1) return `Last session, these were missing: ${labels}.`;
+  if (past.sessions === 1) return `Last session, these were weak or missing: ${labels}.`;
   return `Recurring in ${past.sessions === 2 ? "both" : "2 or more"} of the last ${past.sessions} sessions: ${labels}.`;
 }
 

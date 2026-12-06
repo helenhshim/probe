@@ -42,6 +42,14 @@ describe("guides/behavioral.yaml", () => {
     expect(() => parseGuide(text)).toThrow(/probed gaps/);
   });
 
+  it("every question says what it tests and every part has level anchors", () => {
+    for (const q of guide.questions) expect(q.tests.length).toBeGreaterThan(10);
+    for (const p of guide.required_parts) {
+      expect(p.strong.length).toBeGreaterThan(10);
+      expect(p.partial.length).toBeGreaterThan(10);
+    }
+  });
+
   it("rejects an unknown demo question", () => {
     const text = readFileSync(DEFAULT_GUIDE_PATH, "utf8").replace("demo_question_id: conflict_decision", "demo_question_id: nope");
     expect(() => parseGuide(text)).toThrow(/demo_question_id/);
@@ -49,7 +57,8 @@ describe("guides/behavioral.yaml", () => {
 
   it("renders the rubric for the scoring call", () => {
     const rubric = renderRubric(guide);
-    expect(rubric.split("\n")).toHaveLength(GAP_IDS.length);
+    expect(rubric.split("\n")).toHaveLength(GAP_IDS.length * 4);
+    expect(rubric).toContain("  missing: neither of the above.");
     expect(rubric).toContain("- headline (scored after the call):");
     expect(rubric).toContain("- approach (probed live):");
   });

@@ -245,12 +245,13 @@ Set up by hand in the ElevenLabs dashboard. `npm run print-prompts` renders each
 
 **Why auth matters even locally:** a public agent can be started by anyone with its ID, which matters most for the demo agent in phase 2. Requiring it from day one keeps both agents the same and the start route the only door.
 
-**Interviewer prompt (rendered from the guide, same text used by the eval):**
-1. Ask the question. If the candidate pauses mid-story, use the backchannel or skip-turn option rather than a new question.
-2. Check the answer against the guide's required parts.
-3. Ask at most 2 follow-ups. Each must target one missing part, in the guide's priority order, and be one short sentence. Never ask a generic "tell me more."
-4. If `past_gaps` is non-empty, prefer probing those gaps when they are also missing now.
-5. After the 2nd follow-up is answered (or if nothing is missing), thank the candidate and call `end_call`. No feedback during the call.
+**Interviewer prompt** (prompt v2, rendered from the guide, same text used by the eval):
+1. Ask the question, then let the candidate finish. Call `skip_turn` only when the last sentence is clearly unfinished.
+2. Check the answer against the guide's rubric.
+3. Ask at most 2 follow-ups, each one short sentence built on the candidate's own words, aimed at the biggest open gap in `probe_order`: approach, result, own_decision, tradeoff, clarity. Never a generic "tell me more", and never the same gap twice.
+4. If `past_gaps` is non-empty, prefer those gaps when they are also open now.
+5. Don't coach delivery (headline, structure, length) during the call. Those are scored after the call.
+6. After the 2nd follow-up is answered, or if nothing is open, thank the candidate and call `end_call`.
 
 The local prompt includes `{{past_gaps}}` inside a sentence that reads naturally when empty. The demo prompt has no variables, so nothing from the browser can change it.
 
@@ -259,28 +260,32 @@ The local prompt includes `{{past_gaps}}` inside a sentence that reads naturally
 `guides/behavioral.yaml`:
 
 ```yaml
-version: 1
+version: 3
 demo_question_id: conflict_decision
-questions:
+questions:               # 7 made-up behavioral questions
   - id: conflict_decision
     text: "Tell me about a time you made a call your team disagreed with."
-  # 5 to 8 more behavioral questions
-required_parts:          # priority order for follow-ups
-  - id: metric           # result has a number or measurable outcome
-  - id: own_decision     # what I decided, not the team
-  - id: outcome          # what happened as a result
-  - id: tradeoff         # what was given up and why
-  - id: context          # enough situation to follow the story
-probes:                  # how the interviewer phrases a follow-up per part
-  metric: "Ask for the measurable result."
-  own_decision: "Ask what the candidate personally decided and why."
-  # ...
+    tests: "How they made a call under disagreement: heard the other side, decided, and brought the team along."
+required_parts:          # the 8 PM criteria, each graded strong, partial or missing
+  - id: headline
+    label: "a one-beat headline that answers the question"
+    description: "Answers the question asked, up front, in one clear beat: what they did and how it turned out."
+    when: after          # live: probed in the call; after: scored after the call only
+    strong: "The first 1 or 2 sentences answer the question asked and state the outcome."
+    partial: "The answer comes, but only after setup, or it skips the outcome, or it drifts from the question."
+  # clarity (live), structure (after), length (after), approach, result, own_decision, tradeoff (live)
+probe_order: [approach, result, own_decision, tradeoff, clarity]
+length_target: { words: 300, seconds: 120 }
 fixed_probes:            # eval baseline only; frozen before any results
   - "What was the impact?"
   - "What would you do differently?"
   - "What was the hardest part?"
   - "How did you measure success?"
+first_message: "Thanks for joining. Here is your question: {{question}}"
+interviewer_prompt: |-   # prompt v2; {{question}} and {{past_gaps}} stay for ElevenLabs to fill
 ```
+
+`when: live` parts are probed in the call; `when: after` parts (headline, structure, length) are scored after it. The loader rejects a guide where these, `probe_order` and the probed gaps don't line up. Prompt v2 carries the probe wording, so there is no separate `probes` map. `strong` and `partial` anchor the grades; missing means neither applies. Length is graded by code, not the model.
 
 Local mode picks the question I haven't answered most recently; demo always uses `demo_question_id`.
 
@@ -343,20 +348,25 @@ interface HistoryStore {
 
 ## 8. Data shapes
 
-**Record schema (zod, also the Claude output schema and the history entry):**
+**Record schema (zod; the Claude output schema is the same minus the fields code fills):**
 ```
 session: { id, created_at, mode, guide_version, interviewer_model, question_id, summary }
 answers[]:
   question_id, story_label
-  star: { situation, task, action, result }        booleans
-  own_decision_stated: boolean
+  par: { problem, action, result }                    booleans
   metric: { mentioned: boolean, type: "percent" | "currency" | "count" | "other" | null }
-  gaps: ("metric" | "own_decision" | "outcome" | "tradeoff" | "context" | "front_loading")[]
-  follow_ups: [{ text, targeted_gap: <gap> | null }]
-  top_fixes: string[]  (max 2)
-  computed: { duration_sec, word_count, filler_count, typed_turns }   (filled by code)
+  criteria: { headline, clarity, structure, length, approach, result, own_decision, tradeoff }
+    each: { level: "strong" | "partial" | "missing", evidence (short redacted quote), why (one sentence) }
+    length is graded by code from computed; the other 7 by Claude
+  gaps: (criterion id)[]          derived in code: every criterion below strong
+  suggested_headline: string      the opening line, rewritten from the candidate's own words
+  follow_ups: [{ text, targeted_gap: "approach" | "result" | "own_decision" | "tradeoff" | "clarity" | null }]
+  top_fixes: string[]  (max 2, enforced in code)
+  computed: { duration_sec, word_count, filler_count, typed_turns }   (filled by code, main answer only)
   redacted_transcript: string     (typed turns marked "[typed]")
 ```
+
+Claude's output also carries `person_names`, used only for redaction pass 2 and never stored; the saved record rejects extra fields. `computed` covers the main answer (before the first follow-up), since the length criterion is about it.
 
 **Where state lives:** local history in `~/.voice-mock-interviewer/history.json`. Phase 2 browser: `vmi_consent` (consent version) only. Phase 2 server: Redis `demo:<date>` and `processed:<id>`. No content on any hosted server.
 
@@ -364,8 +374,11 @@ answers[]:
 
 - **past_gaps builder** (`core/pastGaps`, unit tested), from the store:
   - 0 prior sessions: `""` (nothing reaches the interviewer).
-  - 1 prior session: "Last session, these were missing: X, Y."
+  - 1 prior session: "Last session, these were weak or missing: X; Y."
   - 2 or 3 prior sessions: gaps in 2 or more of them are listed as recurring; others omitted.
+  - A gap is any criterion graded below strong ("weak or missing" in the text). Labels are joined with semicolons, since they contain "and".
+  - The interviewer gets probed gaps only (approach, result, own_decision, tradeoff, clarity). Headline, structure and length go to the scoring call, never to the interviewer, because prompt v2 forbids live delivery coaching.
+  - Trends, computed in code: **improved** is a past gap that isn't missing now; **held** is a past gap still missing; **worse** is missing now but in none of the last 3 sessions.
 - The same summary goes into the Claude call so the session summary can say improved, held or worse; a first session says "First session: this is your baseline."
 - **Consent (P2 demo only):** `CONSENT_VERSION` constant; shown when `localStorage["vmi_consent"]` doesn't match; nothing sent to the server. Reminder line by the mic on every demo session.
 
