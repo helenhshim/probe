@@ -4,16 +4,25 @@ Probe is a voice mock interviewer. Practice a behavioral PM interview out loud: 
 
 - **Interview:** an ElevenLabs voice agent running Claude Sonnet 5.5. It asks one question from a small guide, then up to 2 adaptive follow-ups.
 - **Grading:** after the call, Claude Sonnet 5.5 grades the answer with structured output on 8 PM criteria (headline, clarity, structure, length, approach, result, own decision, tradeoff). Each is strong, partial or missing, with a quote as evidence.
-- **Memory:** sessions are saved locally (redacted) so the next interview can open with the gaps you keep repeating.
+- **Memory:** in the local app, sessions are saved (redacted) so the next interview can open with the gaps you keep repeating.
 - **Eval:** the claim that adaptive follow-ups beat stock ones is measured, and so is how far the grader can be trusted. See [Eval](#eval). The numbers are small and the caveats sit next to them.
 
 Stack: TypeScript, Next.js, the Anthropic SDK, zod, Vitest.
+
+## Try it
+
+**Live demo: https://probe-demo.vercel.app** (no sign-up; it needs a microphone, or you can type your replies).
+
+- One behavioral question, up to 2 follow-ups, a 4-minute limit. You see the graded result on screen.
+- **The demo saves nothing.** No account, no history, no past-session context. Details in the [privacy note](#privacy-note), which also shows once as a consent screen before the first call.
+- **It has a daily cap of 15 interviews** (it counts starts, resets at midnight UTC) because every call costs real money. When the cap is hit the page says so and you can try again after the count resets. You can still run it yourself with your own keys, below.
+- Please make up your story and don't name other people. For adults, 18 or older.
 
 ## How it works
 
 1. The browser asks the server to start a session. The server picks a question, fetches a signed ElevenLabs URL and returns it. API keys never reach the browser.
 2. You talk to the voice agent in the browser. It asks the question and up to 2 follow-ups.
-3. When the call ends, the server fetches the transcript from ElevenLabs itself (it never accepts transcript text from the client), redacts it, grades it, saves the redacted record and deletes the call at ElevenLabs.
+3. When the call ends, the server fetches the transcript from ElevenLabs itself (it never accepts transcript text from the client), redacts it, grades it, deletes the call at ElevenLabs and, in local mode only, saves the redacted record.
 
 The interview guide (questions, interviewer rules, grading rubric and the stock probes the eval compares against) is one file, [guides/behavioral.yaml](guides/behavioral.yaml). The full design is in [docs/design.md](docs/design.md).
 
@@ -61,17 +70,64 @@ Open http://127.0.0.1:3000, allow the microphone and start a session. Talk throu
 
 **No voice setup needed to look around.** `npm test` runs offline. `npm run print-prompts` shows the interviewer and grader prompts. `npm run eval -- report` rebuilds the eval results from the saved runs for free. Only the live interview needs ElevenLabs, and only a re-run of the eval needs just an Anthropic key.
 
+### Run your own hosted demo
+
+The hosted demo is the same app with `APP_MODE=demo` (anything other than `local` counts as demo). It saves nothing, hides the history routes, asks the one demo question from the guide and enforces the daily cap. It needs a second ElevenLabs agent (240 s limit, no prompt variables) and a Redis store for the cap, any Redis with an Upstash-style REST API.
+
+```bash
+npm run demo-agent                  # dry run: prints the settings, sends nothing
+npm run demo-agent -- --apply       # creates or updates the demo agent; copies the local agent's voice
+npm run build && npm run bundle-check   # checks that no key reached the browser bundle
+```
+
+| Variable | What it is |
+|---|---|
+| `APP_MODE` | `demo` |
+| `ELEVENLABS_DEMO_AGENT_ID` | Filled in by `npm run demo-agent -- --apply`. |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | The cap counter. `KV_REST_API_URL` and `KV_REST_API_TOKEN` (the Vercel Marketplace names) also work. If Redis is missing or down, the demo refuses to start calls instead of running uncapped. |
+| `DEMO_DAILY_CAP` | Starts allowed per UTC day. Default 15. The demo agent's own daily call limit is set to the same number. |
+| `DEMO_PRIVACY_URL`, `DEMO_VIDEO_URL` | Optional. A link to this privacy note for the consent screen, and a walkthrough video link shown when the cap is hit. |
+
+The page is served with a strict Content Security Policy (a nonce per request, no third-party scripts), and the voice SDK's audio worklets are copied from `node_modules` into `public/elevenlabs/` at build time so the policy needs no `blob:` or `data:` exceptions.
+
 **If something is off:** the mic prompt needs a browser that allows microphone access on `127.0.0.1`. If a session ends with an error, a failed grading call cannot be retried (the call is deleted at ElevenLabs), so start a new session.
 
-## Privacy design
+## Privacy note
 
-The honest scope first: **the voice and model vendors see your raw audio and transcript while the call runs.** What this project controls is what it keeps and what it commits.
+The honest scope first: **the voice and model vendors see your voice and words while the call runs.** What this project controls is what it keeps, what it sends onward and what it commits. This section covers the hosted demo and the local app.
 
-- **Redaction before grading.** Emails, phone numbers and your private `SENSITIVE_TERMS` are masked before Claude sees the transcript from our side. Number values are replaced with typed placeholders, so a record says that a metric was mentioned, not what it was. Person names that Claude spots are masked before anything is saved. Redaction is regex plus a model pass, tested on made-up data. It is not a guarantee that nothing identifying survives.
-- **Only redacted data is stored.** History is one JSON file on your machine, outside the repo, pruned after 90 days, with delete and clear-all. No audio is stored. Only redacted records feed the "gaps you keep repeating" context in later sessions.
-- **Vendor settings.** The agent is configured with audio saving off and zero retention days, and the server deletes each call at ElevenLabs after it has fetched the transcript.
-- **No keys in the browser, localhost only.** The dev server binds to `127.0.0.1`. The finish route takes a conversation ID, not transcript text.
-- **The repo itself holds no personal data.** Only made-up sample answers are committed. A pre-commit hook runs gitleaks and a grep against a private denylist that is never tracked, and `scripts/privacy-check.sh --all` runs the same check over every tracked file. `.env*`, history files and exports are git-ignored.
+### What happens to what you say
+
+There are two vendor paths.
+
+1. **The call (ElevenLabs, running Claude).** Your voice streams from your browser straight to ElevenLabs, which transcribes it, runs the interviewer (Claude Sonnet 5.5) and speaks the reply. Typed replies go the same way. The agent is set to not save audio and to keep zero days of history, so ElevenLabs schedules the call for deletion within minutes. After the call ends, our server also deletes it explicitly. A call that is abandoned (you close the tab) or refused leaves a short record at ElevenLabs until that automatic deletion removes it.
+2. **The grading (Anthropic).** After the call our server fetches the transcript from ElevenLabs, masks it (below), and sends the masked text to the Anthropic API to be graded. The result comes back to your browser.
+
+Both vendors handle that data under their own policies, which this project does not control. Don't say anything you would not want a vendor to process, and don't name other people or share confidential numbers.
+
+### What the hosted demo keeps
+
+**Nothing about you.** The demo writes no transcript, record or result anywhere: not to disk, not to a database. The result exists on your screen until you leave the page. Specifically:
+
+- **Our server** holds your transcript only in memory for the seconds it takes to mask and grade it. The demo uses a store that discards everything.
+- **Redis** holds a count of how many interviews were started today, and the IDs of calls already graded (so a call is graded once). No content, and both expire by themselves.
+- **Your browser** keeps one flag, saying you accepted this note. It is never sent anywhere.
+- **Vercel**, which hosts the app, sees ordinary web requests (such as your IP address and request times) the way any host does.
+- There is no account, no analytics and no tracking cookie. To delete your data there is nothing to delete on our side, and the call at ElevenLabs is deleted automatically as described above.
+
+### How the masking works
+
+- **Redaction before grading.** Emails, phone numbers and any private terms configured by the operator are masked before Claude sees the transcript from our side. Number values become typed placeholders, so a result says that a metric was mentioned, not what it was. Person names that Claude spots are masked before the result is shown or saved. This is regex plus a model pass, tested on made-up data. It is not a guarantee that nothing identifying survives, and it does not apply to what the voice vendor processes live.
+- **No keys in the browser.** The server holds the API keys. The finish route takes a conversation ID, never transcript text from the client.
+- **Mode comes from the server.** The browser cannot ask for local behavior on the hosted app.
+
+### The local app
+
+Run on your own machine, the app also keeps a history so the next interview can open with the gaps you keep repeating. That history is one JSON file outside the repo, holding only masked records, pruned after 90 days, with delete and clear-all. No audio is stored. It listens on `127.0.0.1` only.
+
+### The repo
+
+The repo itself holds no personal data. Only made-up sample answers are committed. A pre-commit hook runs gitleaks and a grep against a private denylist that is never tracked, and `scripts/privacy-check.sh --all` runs the same check over every tracked file. `.env*`, history files and exports are git-ignored.
 
 ## Eval
 
@@ -133,7 +189,9 @@ The 12 answers are committed before any run, so they cannot be tuned to the resu
 
 ## Known limitations
 
-- **Vendors see raw data.** See the privacy design. Redaction applies to what this project stores and sends onward, not to what the voice vendor processes live.
+- **Vendors see raw data.** See the [privacy note](#privacy-note). Redaction applies to what this project stores and sends onward, not to what the voice vendor processes live.
+- **The demo cap is global, not per person.** One visitor can use all 15 daily interviews. A per-IP rule in the host's firewall would fix that and is not set up.
+- **A start link can be reused.** The signed link that starts a call stays valid for 15 minutes and can start more than one call, so the agent also enforces its own daily limit and a 240-second call length.
 - **History lives on one laptop.** No sync or backup beyond copying the file.
 - **Grading is strongest at telling good answers from weak ones.** On the weakest answers it tends to say "partial" where a human would say "missing". Sharpening what "missing" looks like for each criterion is the next step, and the same hand labels will show whether it helped.
 - **Eval scope.** Text not voice, one model family, 12 follow-up answers and 10 grading answers, first follow-up only, one labeler.
@@ -145,8 +203,8 @@ The 12 answers are committed before any run, so they cannot be tuned to the resu
 |---|---|
 | `guides/behavioral.yaml` | Questions, interviewer rules, rubric and stock probes |
 | `core/` | Guide loader, redaction, metrics, scoring, past gaps, record schema |
-| `server/`, `app/api/` | ElevenLabs client, session start and finish, routes |
-| `store/` | Local history file with 90-day pruning |
+| `server/`, `app/api/` | ElevenLabs client, session start and finish, demo cap, routes |
+| `store/` | Local history file with 90-day pruning, and the demo store that saves nothing |
 | `eval/`, `scripts/eval.ts` | Answers, labels, runs, results and the eval script |
 | `docs/` | Design doc, agent settings, spike notes |
 | `tests/` | Vitest tests for redaction, scoring, store, session flow and eval math |
