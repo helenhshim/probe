@@ -9,6 +9,7 @@ export type RawTurn = {
   role: "user" | "agent";
   message: string | null;
   time_in_call_secs: number;
+  tool_calls?: { tool_name?: string }[];
 };
 
 export type Conversation = {
@@ -102,4 +103,9 @@ export function mapTranscript(raw: RawTurn[] | undefined): Turn[] {
     });
   }
   return turns;
+}
+
+/** Names of tools the agent called (for example skip_turn), with the second each started. Local debugging only. */
+export function toolCallTimes(raw: RawTurn[] | undefined): string[] {
+  return (raw ?? []).flatMap((t) => (t.tool_calls ?? []).map((c) => `${c.tool_name ?? "tool"}@${Math.round(t.time_in_call_secs)}s`));
 }

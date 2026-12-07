@@ -13,6 +13,7 @@ import {
   fetchConversation,
   getSignedUrl,
   mapTranscript,
+  toolCallTimes,
   VendorError,
   type Fetch,
 } from "./elevenlabs";
@@ -97,7 +98,7 @@ export async function finishSession(d: Deps, input: unknown): Promise<Reply> {
     if (!question) return err(422, "This call didn't start from a question in the guide, so it isn't scored.");
 
     const turns = mapTranscript(conv.transcript);
-    if (appMode(d.env) === "local") logTiming(turns);
+    if (appMode(d.env) === "local") logTiming(turns, toolCallTimes(conv.transcript));
     if (!turns.some((t) => t.role === "candidate")) return err(422, "No answer was heard on this call, so there is nothing to score.");
     const callEndSec = conv.metadata?.call_duration_secs ?? Math.max(...turns.map((t) => t.timeSec));
     const sensitiveTerms = parseSensitiveTerms(d.env.SENSITIVE_TERMS);
@@ -171,10 +172,10 @@ export function historyEnabled(env: Deps["env"]): boolean {
  * The call is deleted at ElevenLabs right after scoring, so this is the only trace of the timing.
  * "gap" is the time from the previous turn's start; a candidate's speaking time is inside it.
  */
-function logTiming(turns: ReturnType<typeof mapTranscript>): void {
+function logTiming(turns: ReturnType<typeof mapTranscript>, tools: string[]): void {
   const rows = turns.map((t, i) => {
     const gap = i === 0 ? 0 : Math.round(t.timeSec - turns[i - 1].timeSec);
     return `${t.role === "interviewer" ? "I" : "C"}@${Math.round(t.timeSec)}s(+${gap}s,${t.text.split(/\s+/).length}w)`;
   });
-  console.info(`[finish timing] ${rows.join(" ")}`);
+  console.info(`[finish timing] ${rows.join(" ")}${tools.length ? ` tools: ${tools.join(" ")}` : ""}`);
 }
