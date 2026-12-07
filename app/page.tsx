@@ -5,6 +5,7 @@
 import { ConversationProvider, useConversation } from "@elevenlabs/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { GapTrend } from "../core/pastGaps";
+import { echoKey, forAgent } from "../core/typed";
 import type { GapId, SessionRecord } from "../core/schema";
 import { MiniOrb, Orb, type OrbState } from "./components/Orb";
 import { ResultView } from "./components/ResultView";
@@ -22,7 +23,6 @@ const STEP_AT_MS = [0, 1200, 2600];
 const ECHO_WINDOW_MS = 15000;
 /** Spike run 3: one typed turn got no reply. If the interviewer says nothing this long after a typed reply, say so. */
 const NO_REPLY_MS = 12000;
-const norm = (t: string) => t.trim().replace(/\s+/g, " ").toLowerCase();
 
 async function readError(r: Response): Promise<string> {
   try {
@@ -164,7 +164,7 @@ function Interview() {
         // Drop the echo of a typed reply (already shown, tagged) so it doesn't appear twice.
         const now = Date.now();
         const pending = typedEchoes.current.filter((e) => now - e.at < ECHO_WINDOW_MS);
-        const hit = pending.findIndex((e) => e.text === norm(m.message));
+        const hit = pending.findIndex((e) => e.text === echoKey(m.message));
         typedEchoes.current = pending.filter((_, i) => i !== hit);
         if (hit !== -1) return;
       }
@@ -230,11 +230,11 @@ function Interview() {
     const text = draft.trim();
     if (!text || !connected) return;
     try {
-      conv.sendUserMessage(text);
+      conv.sendUserMessage(forAgent(text));
     } catch {
       return setError("Couldn't send that message. Try again, or speak your answer.");
     }
-    typedEchoes.current.push({ text: norm(text), at: Date.now() });
+    typedEchoes.current.push({ text: echoKey(text), at: Date.now() });
     setMsgs((l) => [...l, { id: nextId.current++, role: "you", text, typed: true }]);
     setDraft("");
     clearNoReply();
