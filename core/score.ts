@@ -16,8 +16,11 @@ export type ScoreError = {
   /** refusal: the model (and its fallback) declined. invalid_output: no valid record came back. */
   error: "refusal" | "invalid_output";
   detail: string;
+  /** Tokens the call used (billed even when the result is unusable), for cost tracking. */
+  usage?: ScoreUsage;
 };
-export type ScoreResult = { ok: true; output: ScoreOutput; model: string } | ScoreError;
+export type ScoreUsage = { input_tokens: number; output_tokens: number };
+export type ScoreResult = { ok: true; output: ScoreOutput; model: string; usage?: ScoreUsage } | ScoreError;
 
 /** Pass 1 over the rendered transcript: what Claude sees. */
 export function transcriptForScoring(turns: Turn[], sensitiveTerms: string[]): string {
@@ -84,16 +87,19 @@ export async function scoreTranscript(args: {
     if (err instanceof Anthropic.APIError) throw err;
     return { ok: false, error: "invalid_output", detail: err instanceof Error ? err.message : String(err) };
   }
+  const usage: ScoreUsage | undefined = response.usage
+    ? { input_tokens: response.usage.input_tokens ?? 0, output_tokens: response.usage.output_tokens ?? 0 }
+    : undefined;
   if (response.stop_reason === "refusal") {
     const category = response.stop_details?.category ?? "unknown";
-    return { ok: false, error: "refusal", detail: `declined (category: ${category})` };
+    return { ok: false, error: "refusal", detail: `declined (category: ${category})`, usage };
   }
   if (response.stop_reason === "max_tokens") {
-    return { ok: false, error: "invalid_output", detail: "output was cut off at max_tokens" };
+    return { ok: false, error: "invalid_output", detail: "output was cut off at max_tokens", usage };
   }
   const parsed = ScoreOutput.safeParse(response.parsed_output);
-  if (!parsed.success) return { ok: false, error: "invalid_output", detail: "output did not match the schema" };
-  return { ok: true, output: parsed.data, model: response.model };
+  if (!parsed.success) return { ok: false, error: "invalid_output", detail: "output did not match the schema", usage };
+  return { ok: true, output: parsed.data, model: response.model, usage };
 }
 
 export type SessionMeta = {

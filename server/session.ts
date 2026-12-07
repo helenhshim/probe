@@ -7,7 +7,7 @@ import { parseSensitiveTerms } from "../core/redact";
 import { buildRecord, scoreTranscript, transcriptForScoring, type ScoreClient } from "../core/score";
 import type { GapId, SessionRecord } from "../core/schema";
 import { CorruptHistoryError } from "../store/FileStore";
-import { dailyCap, type DemoLimiter } from "./limiter";
+import { dailyCap, visitorCap, type DemoLimiter } from "./limiter";
 import type { HistoryStore } from "../store/HistoryStore";
 import {
   deleteConversation,
@@ -52,17 +52,34 @@ function agentFor(env: Deps["env"]): string | undefined {
   return appMode(env) === "local" ? env.ELEVENLABS_LOCAL_AGENT_ID : env.ELEVENLABS_DEMO_AGENT_ID;
 }
 
-export async function startSession(d: Deps): Promise<Reply> {
+/** `visitor` is the hashed visitor key from the route (server/visitor.ts). Demo only. */
+export async function startSession(d: Deps, visitor?: string): Promise<Reply> {
   const key = d.env.ELEVENLABS_API_KEY;
   const agent = agentFor(d.env);
   if (!key || !agent) return err(500, "The ElevenLabs key or agent ID is not set on the server.");
   const demo = appMode(d.env) === "demo";
   let counted = false;
+  let visitorCounted = false;
   if (demo) {
     if (!d.limiter) return err(503, UNAVAILABLE);
+    // The per-visitor check goes first, so one person hammering Start can't use up everyone's slots.
+    if (visitor) {
+      const v = await d.limiter.takeVisitor(visitor);
+      if (!v.ok && v.reason === "unavailable") return err(503, UNAVAILABLE);
+      if (!v.ok) {
+        void d.limiter.record({ visitor_refused: 1 });
+        return err(429, `You've used your ${visitorCap(d.env)} demo interviews for today. Come back tomorrow (the count resets at midnight UTC).`, {
+          visitorCapReached: true,
+          videoUrl: d.env.DEMO_VIDEO_URL || null,
+        });
+      }
+      visitorCounted = true;
+    }
     const taken = await d.limiter.take();
-    if (!taken.ok && taken.reason === "unavailable") return err(503, UNAVAILABLE);
     if (!taken.ok) {
+      if (visitorCounted && visitor) await d.limiter.releaseVisitor(visitor);
+      if (taken.reason === "unavailable") return err(503, UNAVAILABLE);
+      void d.limiter.record({ cap_refused: 1 });
       const cap = dailyCap(d.env);
       return err(429, `Today's ${cap} demo interviews are used up. The count resets at midnight UTC.`, {
         capReached: true,
@@ -76,10 +93,12 @@ export async function startSession(d: Deps): Promise<Reply> {
     const question = pickQuestion(d.guide, appMode(d.env), history);
     const pastGaps = interviewerPastGaps(history, (g) => gapLabel(d.guide, g));
     const signedUrl = await getSignedUrl(d.fetch, key, agent);
+    if (demo) await d.limiter?.record({ starts: 1 });
     return { status: 200, body: { signedUrl, question: question.text, pastGaps, baseline: !demo && history.length === 0 } };
   } catch (e) {
     // A start that never reached the browser shouldn't use up one of today's slots.
     if (counted) await d.limiter?.release();
+    if (visitorCounted && visitor) await d.limiter?.releaseVisitor(visitor);
     return failure(e);
   }
 }
@@ -135,6 +154,11 @@ export async function finishSession(d: Deps, input: unknown): Promise<Reply> {
     if (!question) return err(422, "This call didn't start from a question in the guide, so it isn't scored.");
 
     const turns = mapTranscript(conv.transcript);
+    // Voice minutes are what ElevenLabs bills, so count them for every call of ours that we fetched.
+    if (appMode(d.env) === "demo") {
+      const secs = conv.metadata?.call_duration_secs ?? (turns.length ? Math.max(...turns.map((t) => t.timeSec)) : 0);
+      await d.limiter?.record({ calls: 1, call_secs: secs });
+    }
     if (appMode(d.env) === "local") logTiming(turns, toolCallTimes(conv.transcript));
     if (!turns.some((t) => t.role === "candidate")) return err(422, "No answer was heard on this call, so there is nothing to score.");
     const callEndSec = conv.metadata?.call_duration_secs ?? Math.max(...turns.map((t) => t.timeSec));
@@ -148,6 +172,13 @@ export async function finishSession(d: Deps, input: unknown): Promise<Reply> {
       pastGapsText: scoringPastGaps(history, (g) => gapLabel(d.guide, g)),
       redactedTranscript: transcriptForScoring(turns, sensitiveTerms),
     });
+    if (appMode(d.env) === "demo") {
+      await d.limiter?.record({
+        input_tokens: scored.usage?.input_tokens ?? 0,
+        output_tokens: scored.usage?.output_tokens ?? 0,
+        ...(scored.ok ? { scored: 1 } : { score_failed: 1 }),
+      });
+    }
     if (!scored.ok) {
       const message =
         scored.error === "refusal"

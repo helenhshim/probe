@@ -16,6 +16,7 @@
     "print-prompts": "tsx scripts/print-prompts.mts",
     "eval": "tsx --env-file-if-exists=.env.local scripts/eval.ts",
     "demo-agent": "tsx --env-file-if-exists=.env.local scripts/demo-agent.mts",
+    "usage": "tsx --env-file-if-exists=.env.local scripts/usage.mts",
     "bundle-check": "node --env-file-if-exists=.env.local scripts/bundle-check.mjs"
   },
   "dependencies": {
