@@ -60,7 +60,8 @@ export function parseGuide(yamlText: string): Guide {
 }
 
 export function loadGuide(path: string = DEFAULT_GUIDE_PATH): Guide {
-  return parseGuide(readFileSync(path, "utf8"));
+  // The path is fixed; next.config.ts adds guides/ to the deploy, so skip the whole-project trace.
+  return parseGuide(readFileSync(/*turbopackIgnore: true*/ path, "utf8"));
 }
 
 /** Plain-language label for a gap, for past-gaps text and feedback. */

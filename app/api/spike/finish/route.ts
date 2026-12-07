@@ -14,7 +14,11 @@ type Item = {
   tool_calls?: { tool_name: string }[];
 };
 
+// Local only. The hosted demo must not expose this route: it would hand out the local agent's signed URL, uncapped.
+const notLocal = () => process.env.APP_MODE !== "local";
+
 export async function POST(req: Request) {
+  if (notLocal()) return NextResponse.json({ error: "Not found." }, { status: 404 });
   const key = process.env.ELEVENLABS_API_KEY;
   if (!key) return NextResponse.json({ error: "missing env" }, { status: 500 });
   const { conversationId } = (await req.json()) as { conversationId?: string };

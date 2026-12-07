@@ -4,7 +4,9 @@
   "private": true,
   "license": "MIT",
   "scripts": {
+    "predev": "node scripts/copy-worklets.mjs",
     "dev": "next dev -H 127.0.0.1 -p 3000",
+    "prebuild": "node scripts/copy-worklets.mjs",
     "build": "next build",
     "start": "next start -H 127.0.0.1 -p 3000",
     "typecheck": "tsc --noEmit",
@@ -12,7 +14,9 @@
     "prepare": "git config core.hooksPath .githooks || true",
     "test": "vitest run",
     "print-prompts": "tsx scripts/print-prompts.mts",
-    "eval": "tsx --env-file-if-exists=.env.local scripts/eval.ts"
+    "eval": "tsx --env-file-if-exists=.env.local scripts/eval.ts",
+    "demo-agent": "tsx --env-file-if-exists=.env.local scripts/demo-agent.mts",
+    "bundle-check": "node --env-file-if-exists=.env.local scripts/bundle-check.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
@@ -24,6 +28,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@alexanderolsen/libsamplerate-js": "2.1.2",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

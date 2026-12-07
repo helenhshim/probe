@@ -28,4 +28,12 @@ Created and updated through the API by `scripts/spike/create-agent.mjs` from `sc
 
 ## Demo agent (phase 2)
 
-Configured in T8: same settings except max duration 240 s and no prompt variables.
+Created and updated by `npm run demo-agent -- --apply` from the same guide as the local agent (`server/demoAgent.ts`; a plain `npm run demo-agent` is a dry run). Same settings as the local agent except:
+
+| Setting | API field | Value |
+|---|---|---|
+| Max duration | `conversation_config.conversation.max_duration_seconds` | 240 |
+| Prompt variables | none | The demo question is written into the prompt and first message. Nothing from the browser can change it |
+| Daily call limit | `platform_settings.call_limits.daily_limit` | 15 (equals `DEMO_DAILY_CAP`) |
+
+Why the daily limit matters: a signed URL can start more than one call within its 15 minutes (spike finding 5). The start route counts one slot per signed URL, so the agent's own limit and 240 s cap are the backstop.

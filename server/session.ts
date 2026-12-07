@@ -7,6 +7,7 @@ import { parseSensitiveTerms } from "../core/redact";
 import { buildRecord, scoreTranscript, transcriptForScoring, type ScoreClient } from "../core/score";
 import type { GapId, SessionRecord } from "../core/schema";
 import { CorruptHistoryError } from "../store/FileStore";
+import { dailyCap, type DemoLimiter } from "./limiter";
 import type { HistoryStore } from "../store/HistoryStore";
 import {
   deleteConversation,
@@ -29,9 +30,17 @@ export type Deps = {
   sleep: (ms: number) => Promise<void>;
   now: () => Date;
   scoreClient: () => ScoreClient;
+  /** Demo only. Null or missing in demo means "unavailable", never "no cap". */
+  limiter?: DemoLimiter | null;
 };
 
+export const LOCAL_LIMIT_SEC = 900;
+export const DEMO_LIMIT_SEC = 240;
+/** How long a call may run, for the countdown. ElevenLabs enforces the real limit on the agent. */
+export const callLimitSec = (env: Deps["env"]) => (appMode(env) === "local" ? LOCAL_LIMIT_SEC : DEMO_LIMIT_SEC);
+
 export type Reply = { status: number; body: unknown };
+const UNAVAILABLE = "The demo is paused right now. Please try again later.";
 const err = (status: number, message: string, extra: object = {}): Reply => ({ status, body: { error: message, ...extra } });
 
 /** Mode comes from the server only. Anything but exactly "local" is treated as demo. */
@@ -46,14 +55,31 @@ function agentFor(env: Deps["env"]): string | undefined {
 export async function startSession(d: Deps): Promise<Reply> {
   const key = d.env.ELEVENLABS_API_KEY;
   const agent = agentFor(d.env);
-  if (!key || !agent) return err(500, "The ElevenLabs key or agent ID is missing from .env.local.");
+  if (!key || !agent) return err(500, "The ElevenLabs key or agent ID is not set on the server.");
+  const demo = appMode(d.env) === "demo";
+  let counted = false;
+  if (demo) {
+    if (!d.limiter) return err(503, UNAVAILABLE);
+    const taken = await d.limiter.take();
+    if (!taken.ok && taken.reason === "unavailable") return err(503, UNAVAILABLE);
+    if (!taken.ok) {
+      const cap = dailyCap(d.env);
+      return err(429, `Today's ${cap} demo interviews are used up. The count resets at midnight UTC.`, {
+        capReached: true,
+        videoUrl: d.env.DEMO_VIDEO_URL || null,
+      });
+    }
+    counted = true;
+  }
   try {
     const history = await d.store.list();
     const question = pickQuestion(d.guide, appMode(d.env), history);
     const pastGaps = interviewerPastGaps(history, (g) => gapLabel(d.guide, g));
     const signedUrl = await getSignedUrl(d.fetch, key, agent);
-    return { status: 200, body: { signedUrl, question: question.text, pastGaps, baseline: history.length === 0 } };
+    return { status: 200, body: { signedUrl, question: question.text, pastGaps, baseline: !demo && history.length === 0 } };
   } catch (e) {
+    // A start that never reached the browser shouldn't use up one of today's slots.
+    if (counted) await d.limiter?.release();
     return failure(e);
   }
 }
@@ -72,7 +98,7 @@ export async function finishSession(d: Deps, input: unknown): Promise<Reply> {
   }
   const key = d.env.ELEVENLABS_API_KEY;
   const agent = agentFor(d.env);
-  if (!key || !agent) return err(500, "The ElevenLabs key or agent ID is missing from .env.local.");
+  if (!key || !agent) return err(500, "The ElevenLabs key or agent ID is not set on the server.");
 
   let conv;
   try {
@@ -84,6 +110,13 @@ export async function finishSession(d: Deps, input: unknown): Promise<Reply> {
   // Not our agent's call: refuse and leave it alone.
   if (conv.agent_id !== agent) return err(403, "That call belongs to a different agent.");
 
+  // Demo: each conversation is scored once, even if the browser asks again.
+  if (appMode(d.env) === "demo") {
+    const claimed = d.limiter ? await d.limiter.claim(conversationId) : "unavailable";
+    if (claimed === "unavailable") return err(503, UNAVAILABLE);
+    if (claimed === "seen") return err(409, "This call was already processed. Start a new interview.");
+  }
+
   // From here on it is our call, so it is deleted at ElevenLabs whatever happens next.
   let vendorDeleted = false;
   try {
@@ -92,9 +125,13 @@ export async function finishSession(d: Deps, input: unknown): Promise<Reply> {
       return err(409, "That call is more than 30 minutes old, so it isn't scored.");
     }
 
-    // The question comes from what the server put in the call at start, never from the client.
+    // Local: the question comes from what the server put in the call at start, never from the client.
+    // Demo: the demo agent has no variables, its question is fixed in its prompt.
     const asked = conv.conversation_initiation_client_data?.dynamic_variables?.question;
-    const question = d.guide.questions.find((q) => q.text === asked);
+    const question =
+      appMode(d.env) === "demo"
+        ? pickQuestion(d.guide, "demo")
+        : d.guide.questions.find((q) => q.text === asked);
     if (!question) return err(422, "This call didn't start from a question in the guide, so it isn't scored.");
 
     const turns = mapTranscript(conv.transcript);
@@ -136,7 +173,7 @@ export async function finishSession(d: Deps, input: unknown): Promise<Reply> {
     if (appMode(d.env) === "local") await d.store.save(record);
     const body: FinishBody = {
       record,
-      baseline: history.length === 0,
+      baseline: appMode(d.env) === "local" && history.length === 0,
       trends: compareGaps(record, history),
       vendorDeleted: false,
     };

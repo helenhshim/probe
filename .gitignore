@@ -21,6 +21,9 @@ build/
 *.tsbuildinfo
 next-env.d.ts
 
+# Copied from node_modules by scripts/copy-worklets.mjs (version-matched, never committed)
+public/elevenlabs/
+
 # Tooling
 .vercel
 .DS_Store

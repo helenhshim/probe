@@ -4,18 +4,26 @@
 // The browser only ever sends a conversation ID to the server; transcript text stays here for display.
 import { ConversationProvider, useConversation } from "@elevenlabs/react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { hasConsent, saveConsent } from "../core/consent";
 import type { GapTrend } from "../core/pastGaps";
 import { echoKey, forAgent } from "../core/typed";
 import type { GapId, SessionRecord } from "../core/schema";
+import { ConsentSheet } from "./components/ConsentSheet";
 import { MiniOrb, Orb, type OrbState } from "./components/Orb";
 import { ResultView } from "./components/ResultView";
 
 type Msg = { id: number; role: "ai" | "you"; text: string; typed: boolean };
 type Finished = { record: SessionRecord; baseline: boolean; trends: Partial<Record<GapId, GapTrend>>; vendorDeleted: boolean };
 
-const MIC_HELP =
-  "Microphone blocked. Allow the mic for 127.0.0.1 in the browser (lock icon in the address bar) and for the browser in macOS System Settings > Privacy & Security > Microphone. Then reload.";
-const LOCAL_LIMIT_SEC = 900;
+const micHelp = () =>
+  `Microphone blocked. Allow the mic for ${window.location.hostname} in the browser (lock icon in the address bar) and for the browser in your system's microphone privacy settings. Then reload.`;
+/** Self-hosted audio worklets (scripts/copy-worklets.mjs), so the CSP needs no blob:, data: or CDN. */
+const WORKLETS = {
+  workletPaths: { rawAudioProcessor: "/elevenlabs/rawAudioProcessor.js", audioConcatProcessor: "/elevenlabs/audioConcatProcessor.js" },
+  libsampleratePath: "/elevenlabs/libsamplerate.worklet.js",
+};
+/** Until /api/config answers: the longest call, so the countdown never starts low. The server sends the real value. */
+const DEFAULT_LIMIT_SEC = 900;
 /** Shown while the finish route works. The route is one request, so these steps follow elapsed time, not server events. */
 const STEPS = ["Got transcript", "Masked contacts", "Scoring answer", "Masking names", "Deleting call"];
 const STEP_AT_MS = [0, 1200, 2600];
@@ -87,7 +95,13 @@ function Interview() {
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [sideOpen, setSideOpen] = useState(false);
   const [starting, setStarting] = useState(false);
-  const [left, setLeft] = useState(LOCAL_LIMIT_SEC);
+  // The server decides the mode (APP_MODE). null until /api/config answers, then Start unlocks.
+  const [mode, setMode] = useState<"local" | "demo" | null>(null);
+  const [limitSec, setLimitSec] = useState(DEFAULT_LIMIT_SEC);
+  const [privacyUrl, setPrivacyUrl] = useState<string | null>(null);
+  const [consentOpen, setConsentOpen] = useState<"ask" | "read" | null>(null);
+  const [capLink, setCapLink] = useState<string | null>(null);
+  const [left, setLeft] = useState(DEFAULT_LIMIT_SEC);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const typedEchoes = useRef<{ text: string; at: number }[]>([]);
@@ -114,7 +128,25 @@ function Interview() {
   useEffect(() => () => window.clearTimeout(noReplyTimer.current), []);
 
   useEffect(() => {
-    void loadHistory();
+    let alive = true;
+    (async () => {
+      try {
+        const r = await fetch("/api/config");
+        const c = (await r.json()) as { mode: "local" | "demo"; limitSec: number; privacyUrl: string | null };
+        if (!alive) return;
+        setLimitSec(c.limitSec);
+        setPrivacyUrl(c.privacyUrl);
+        setLeft(c.limitSec);
+        setMode(c.mode);
+        if (c.mode === "local") void loadHistory();
+      } catch {
+        // Can't tell the mode: stay locked rather than guess.
+        if (alive) setError("Couldn't reach the server.");
+      }
+    })();
+    return () => {
+      alive = false;
+    };
   }, [loadHistory]);
 
   const clearNoReply = useCallback(() => {
@@ -156,7 +188,7 @@ function Interview() {
     onConnect: ({ conversationId }) => {
       convId.current = conversationId;
       startedAt.current = Date.now();
-      setLeft(LOCAL_LIMIT_SEC);
+      setLeft(limitSec);
       setPendingId(conversationId);
     },
     onMessage: (m) => {
@@ -194,9 +226,9 @@ function Interview() {
   // Time left, shown while connected.
   useEffect(() => {
     if (!connected) return;
-    const t = window.setInterval(() => setLeft(Math.max(0, LOCAL_LIMIT_SEC - (Date.now() - startedAt.current) / 1000)), 1000);
+    const t = window.setInterval(() => setLeft(Math.max(0, limitSec - (Date.now() - startedAt.current) / 1000)), 1000);
     return () => window.clearInterval(t);
-  }, [connected]);
+  }, [connected, limitSec]);
 
   // Keep the newest message in view; move focus to End when the call starts and to the result when it lands.
   useEffect(() => {
@@ -215,6 +247,7 @@ function Interview() {
 
   function reset() {
     setError(null);
+    setCapLink(null);
     setMsgs([]);
     setResult(null);
     setViewing(null);
@@ -241,12 +274,25 @@ function Interview() {
     noReplyTimer.current = window.setTimeout(() => setNoReply(true), NO_REPLY_MS);
   }
 
+  /** The demo asks for consent first (once per version). Nothing is sent to the server until then. */
+  function begin() {
+    if (mode === "demo" && !hasConsent(window.localStorage)) return setConsentOpen("ask");
+    void start();
+  }
+
   async function start() {
     reset();
     setStarting(true);
     try {
       const r = await fetch("/api/session/start", { method: "POST" });
-      if (!r.ok) return setError(await readError(r));
+      if (!r.ok) {
+        if (r.status === 429) {
+          const b = (await r.json().catch(() => ({}))) as { error?: string; videoUrl?: string | null };
+          setCapLink(b.videoUrl ?? null);
+          return setError(b.error ?? "Today's demo interviews are used up.");
+        }
+        return setError(await readError(r));
+      }
       const { signedUrl, question: q, pastGaps, baseline } = (await r.json()) as {
         signedUrl: string;
         question: string;
@@ -257,10 +303,11 @@ function Interview() {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         stream.getTracks().forEach((t) => t.stop());
       } catch (e) {
-        return setError(e instanceof DOMException && e.name === "NotAllowedError" ? MIC_HELP : "Couldn't open the microphone.");
+        return setError(e instanceof DOMException && e.name === "NotAllowedError" ? micHelp() : "Couldn't open the microphone.");
       }
       setBaselineHint(baseline);
-      conv.startSession({ signedUrl, dynamicVariables: { question: q, past_gaps: pastGaps } });
+      // The demo agent has no variables, so none are sent. Its question is fixed on the agent.
+      conv.startSession(mode === "demo" ? { signedUrl, ...WORKLETS } : { signedUrl, dynamicVariables: { question: q, past_gaps: pastGaps }, ...WORKLETS });
     } catch {
       setError("Couldn't reach the server to start.");
     } finally {
@@ -362,7 +409,8 @@ function Interview() {
             {connected && <span className="chip" role="timer" aria-label={`${clock(left)} left`}>{clock(left)} left</span>}
             {!live && !scoring && result && <span className="chip opt">Call ended</span>}
             {!live && !scoring && !result && !viewing && <span className="chip opt">Behavioral</span>}
-            {!live && !scoring && !result && !viewing && historyOn && <span className="chip opt">Local, 15 min</span>}
+            {!live && !scoring && !result && !viewing && mode === "local" && <span className="chip opt">Local, {Math.round(limitSec / 60)} min</span>}
+            {!live && !scoring && !result && !viewing && mode === "demo" && <span className="chip opt">Demo, {Math.round(limitSec / 60)} min</span>}
             {viewing && (
               <button className="ibtn" type="button" aria-label="Delete this session" onClick={() => void remove(viewing.session.id)}>
                 <Icon d={I.trash} />
@@ -413,6 +461,9 @@ function Interview() {
                   <MiniOrb />
                   <div className="t">
                     {error}
+                    {capLink && (
+                      <> <a href={capLink} target="_blank" rel="noopener noreferrer">Watch the walkthrough video</a>.</>
+                    )}
                     {pendingId && !live && !scoring && (
                       <button className="retry" type="button" onClick={() => void finish(pendingId)}>Try scoring again</button>
                     )}
@@ -428,7 +479,7 @@ function Interview() {
                     trends={result.trends}
                     saved={
                       result.vendorDeleted
-                        ? historyOn ? "Saved to the history file on this laptop, masked. The call was deleted at ElevenLabs." : undefined
+                        ? mode === "demo" ? "Nothing was saved. The call was deleted at ElevenLabs." : "Saved to the history file on this laptop, masked. The call was deleted at ElevenLabs."
                         : "The call couldn't be deleted at ElevenLabs right now. It is removed there within minutes anyway."
                     }
                   />
@@ -481,7 +532,7 @@ function Interview() {
                   <Icon d={I.phone} size={15} /> End
                 </button>
               ) : (
-                <button className="voice" type="button" onClick={() => void start()} disabled={scoring || starting}>
+                <button className="voice" type="button" onClick={begin} disabled={scoring || starting || mode === null}>
                   <MiniOrb />
                   {starting ? "Starting..." : result || viewing || error ? "Start a new voice interview" : "Start voice interview"}
                 </button>
@@ -492,7 +543,31 @@ function Interview() {
             </div>
           </div>
         </form>
-        <div className="foot">Voice by ElevenLabs. Scored by Anthropic. Only masked text is saved, on this laptop.</div>
+        <div className="foot">
+          {mode === "demo" ? (
+            <>
+              {connected ? "Recording. Demo saves nothing." : "Voice by ElevenLabs. Scored by Anthropic. Demo saves nothing."}{" "}
+              <button className="linkish" type="button" onClick={() => setConsentOpen("read")}>Privacy note</button>
+            </>
+          ) : (
+            "Voice by ElevenLabs. Scored by Anthropic. Only masked text is saved, on this laptop."
+          )}
+        </div>
+        {consentOpen && (
+          <ConsentSheet
+            privacyUrl={privacyUrl}
+            onClose={() => setConsentOpen(null)}
+            onAgree={
+              consentOpen === "ask"
+                ? () => {
+                    saveConsent(window.localStorage);
+                    setConsentOpen(null);
+                    void start();
+                  }
+                : undefined
+            }
+          />
+        )}
       </main>
     </div>
   );

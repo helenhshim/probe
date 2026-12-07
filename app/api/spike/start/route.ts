@@ -5,7 +5,11 @@ export const dynamic = "force-dynamic";
 
 const QUESTION = "Tell me about a time you made a call your team disagreed with.";
 
+// Local only. The hosted demo must not expose this route: it would hand out the local agent's signed URL, uncapped.
+const notLocal = () => process.env.APP_MODE !== "local";
+
 export async function POST() {
+  if (notLocal()) return NextResponse.json({ error: "Not found." }, { status: 404 });
   const key = process.env.ELEVENLABS_API_KEY;
   const agent = process.env.ELEVENLABS_LOCAL_AGENT_ID;
   if (!key || !agent) return NextResponse.json({ error: "missing env" }, { status: 500 });
