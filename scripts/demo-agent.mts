@@ -5,10 +5,24 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { loadGuide } from "../core/guide";
 import { dailyCap } from "../server/limiter";
-import { demoAgentBody } from "../server/demoAgent";
+import { demoAgentBody, type Tts } from "../server/demoAgent";
 
-const body = demoAgentBody(loadGuide(), dailyCap(process.env));
-if (!process.argv.includes("--apply")) {
+// The voice is whatever the local agent uses (set in the ElevenLabs dashboard, not in the repo),
+// so the demo and the local app sound the same. Dry runs skip this and send nothing.
+async function localVoice(): Promise<Tts> {
+  const key = process.env.ELEVENLABS_API_KEY, local = process.env.ELEVENLABS_LOCAL_AGENT_ID;
+  if (!key || !local) throw new Error("ELEVENLABS_API_KEY and ELEVENLABS_LOCAL_AGENT_ID are needed to copy the local agent's voice");
+  const res = await fetch(`https://api.elevenlabs.io/v1/convai/agents/${local}`, { headers: { "xi-api-key": key } });
+  if (!res.ok) throw new Error(`Couldn't read the local agent (HTTP ${res.status})`);
+  const t = ((await res.json()) as any).conversation_config?.tts;
+  if (!t?.voice_id) throw new Error("The local agent has no voice_id");
+  const { voice_id, model_id, stability, speed, similarity_boost } = t;
+  return { voice_id, model_id, stability, speed, similarity_boost };
+}
+
+const apply = process.argv.includes("--apply");
+const body = demoAgentBody(loadGuide(), dailyCap(process.env), apply ? await localVoice() : undefined);
+if (!apply) {
   const { prompt, ...agent } = body.conversation_config.agent.prompt;
   console.log(JSON.stringify({ ...body, conversation_config: { ...body.conversation_config, agent: { ...body.conversation_config.agent, prompt: { ...agent, prompt: `(${prompt.length} chars)` } } } }, null, 2));
   console.log("\nDry run. Add --apply to create or update the agent.");
@@ -47,5 +61,6 @@ console.log(JSON.stringify({
   auth: ps?.auth?.enable_auth,
   privacy: { record_voice: ps?.privacy?.record_voice, retention_days: ps?.privacy?.retention_days, delete_audio: ps?.privacy?.delete_audio },
   daily_limit: ps?.call_limits?.daily_limit,
+  voice_matches_local: cc?.tts?.voice_id === body.conversation_config.tts?.voice_id,
   overrides: ps?.overrides?.conversation_config_override,
 }, null, 2));

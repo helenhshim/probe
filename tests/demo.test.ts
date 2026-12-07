@@ -219,3 +219,11 @@ describe("demo agent settings", () => {
     expect(text).toContain(demoQ.text);
   });
 });
+
+describe("demo agent voice", () => {
+  it("uses the voice settings it is given, and none when not given", () => {
+    const tts = { voice_id: "voice_x", model_id: "m", stability: 0.5, speed: 1, similarity_boost: 0.7 };
+    expect(demoAgentBody(guide, 15, tts).conversation_config).toHaveProperty("tts", tts);
+    expect(demoAgentBody(guide).conversation_config).not.toHaveProperty("tts");
+  });
+});

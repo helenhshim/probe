@@ -6,7 +6,10 @@ import { DEMO_LIMIT_SEC, INTERVIEWER_MODEL } from "./session";
 
 export const DEMO_AGENT_NAME = "probe-demo";
 
-export function demoAgentBody(guide: Guide, dailyCap: number = DEFAULT_DAILY_CAP) {
+/** The voice settings to copy from the local agent, so both agents sound the same. IDs stay out of the repo. */
+export type Tts = { voice_id: string; model_id?: string; stability?: number; speed?: number; similarity_boost?: number };
+
+export function demoAgentBody(guide: Guide, dailyCap: number = DEFAULT_DAILY_CAP, tts?: Tts) {
   const q = guide.questions.find((x) => x.id === guide.demo_question_id)!;
   // No dynamic variables: the question is fixed in the text, and nothing from the browser can change it.
   const vars = { question: q.text, past_gaps: "" };
@@ -27,6 +30,7 @@ export function demoAgentBody(guide: Guide, dailyCap: number = DEFAULT_DAILY_CAP
           },
         },
       },
+      ...(tts ? { tts } : {}),
       turn: {
         turn_eagerness: "patient",
         turn_timeout: 5,
