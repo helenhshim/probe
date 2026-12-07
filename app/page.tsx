@@ -1,17 +1,23 @@
 "use client";
-// The bare interview page (T3). Start, live transcript, end, plain result, past sessions.
+// The chat UI (T6). A thread, the orb above the message box while the call is live, a one-line
+// progress message while scoring, and the scorecard as the last message. Same routes as T3.
 // The browser only ever sends a conversation ID to the server; transcript text stays here for display.
 import { ConversationProvider, useConversation } from "@elevenlabs/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { GapTrend } from "../core/pastGaps";
 import type { GapId, SessionRecord } from "../core/schema";
+import { MiniOrb, Orb, type OrbState } from "./components/Orb";
 import { ResultView } from "./components/ResultView";
 
-type Line = { role: string; text: string };
+type Msg = { id: number; role: "ai" | "you"; text: string };
 type Finished = { record: SessionRecord; baseline: boolean; trends: Partial<Record<GapId, GapTrend>>; vendorDeleted: boolean };
 
 const MIC_HELP =
   "Microphone blocked. Allow the mic for 127.0.0.1 in the browser (lock icon in the address bar) and for the browser in macOS System Settings > Privacy & Security > Microphone. Then reload.";
+const LOCAL_LIMIT_SEC = 900;
+/** Shown while the finish route works. The route is one request, so these steps follow elapsed time, not server events. */
+const STEPS = ["Got transcript", "Masked contacts", "Scoring answer", "Masking names", "Deleting call"];
+const STEP_AT_MS = [0, 1200, 2600];
 
 async function readError(r: Response): Promise<string> {
   try {
@@ -22,21 +28,75 @@ async function readError(r: Response): Promise<string> {
   }
 }
 
+function clock(sec: number): string {
+  const s = Math.max(0, Math.round(sec));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+function Icon({ d, size = 16 }: { d: string; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={d} />
+    </svg>
+  );
+}
+const I = {
+  mic: "M7 2.5h6v10H7zM4.5 9.5a5.5 5.5 0 0011 0M10 15v2.5",
+  micoff: "M7 2.5h6v10H7zM4.5 9.5a5.5 5.5 0 0011 0M10 15v2.5M3 3l14 14",
+  phone: "M3.5 16.5l13-13M6.3 11.6c-1.4-1.9-2.2-3.9-2.4-5.3-.1-.6.3-1.2.9-1.4l1.6-.5c.5-.2 1.1.1 1.3.6l.8 2c.2.5 0 1-.4 1.3l-.9.6c.3.7.7 1.4 1.2 2M9.8 13.2c.6.4 1.3.8 2 1.1l.6-.9c.3-.4.9-.6 1.3-.4l2 .8c.5.2.8.8.6 1.3l-.5 1.6c-.2.6-.8 1-1.4.9-1.6-.2-3.5-1-5.1-2.2",
+  up: "M10 15.5V5M5.5 9.5L10 5l4.5 4.5",
+  plus: "M10 4v12M4 10h12",
+  trash: "M4 6h12M8 6V4h4v2M6 6l.8 10.5h6.4L14 6",
+  menu: "M3 5.5h14M3 10h14M3 14.5h14",
+  check: "M4.5 10.5l3.5 3.5 7.5-8",
+};
+
+function Progress({ step }: { step: number }) {
+  return (
+    <div className="agent-line" role="status" aria-label={`Scoring progress: step ${step + 1} of ${STEPS.length}, ${STEPS[step].toLowerCase()}`}>
+      <ol>
+        {STEPS.map((label, i) => {
+          const cls = i < step ? "done" : i === step ? "now" : "todo";
+          return (
+            <li key={label} className={cls} aria-hidden="true">
+              <span className="ic">{cls === "done" && <Icon d={I.check} size={9} />}</span>
+              <span className={cls === "now" ? "lbl" : undefined}>{label}</span>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
 function Interview() {
-  const [lines, setLines] = useState<Line[]>([]);
-  const [question, setQuestion] = useState<string | null>(null);
+  const [msgs, setMsgs] = useState<Msg[]>([]);
   const [baselineHint, setBaselineHint] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [scoring, setScoring] = useState(false);
+  const [step, setStep] = useState(0);
   const [result, setResult] = useState<Finished | null>(null);
+  const [viewing, setViewing] = useState<SessionRecord | null>(null);
   const [history, setHistory] = useState<SessionRecord[]>([]);
+  const [historyOn, setHistoryOn] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
+  const [sideOpen, setSideOpen] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [left, setLeft] = useState(LOCAL_LIMIT_SEC);
+  const [pendingId, setPendingId] = useState<string | null>(null);
   const convId = useRef<string | null>(null);
   const finishing = useRef(false);
-  const [pendingId, setPendingId] = useState<string | null>(null);
+  const startedAt = useRef(0);
+  const nextId = useRef(0);
+  const endBtn = useRef<HTMLButtonElement>(null);
+  const resultRef = useRef<HTMLDivElement>(null);
+  const bottom = useRef<HTMLDivElement>(null);
+  const topRef = useRef<HTMLDivElement>(null);
 
   const loadHistory = useCallback(async () => {
     const r = await fetch("/api/history");
+    if (r.status === 404) return setHistoryOn(false); // hosted demo: no history routes, no sidebar
+    setHistoryOn(true);
     if (!r.ok) return setHistoryError(await readError(r));
     setHistoryError(null);
     setHistory((await r.json()) as SessionRecord[]);
@@ -51,6 +111,7 @@ function Interview() {
       if (finishing.current) return;
       finishing.current = true;
       setScoring(true);
+      setStep(0);
       setError(null);
       try {
         const r = await fetch("/api/session/finish", {
@@ -78,9 +139,11 @@ function Interview() {
   const conv = useConversation({
     onConnect: ({ conversationId }) => {
       convId.current = conversationId;
+      startedAt.current = Date.now();
+      setLeft(LOCAL_LIMIT_SEC);
       setPendingId(conversationId);
     },
-    onMessage: (m) => setLines((l) => [...l, { role: m.role, text: m.message }]),
+    onMessage: (m) => setMsgs((l) => [...l, { id: nextId.current++, role: m.role === "user" ? "you" : "ai", text: m.message }]),
     onDisconnect: (d) => {
       if (d.reason === "error") setError(`The call dropped: ${d.message}`);
       if (convId.current) void finish(convId.current);
@@ -88,110 +151,288 @@ function Interview() {
     onError: (message) => setError(String(message)),
   });
 
-  async function start() {
+  const connected = conv.status === "connected";
+  const live = connected || conv.status === "connecting";
+  const orbState: OrbState = scoring ? "thinking" : connected ? (conv.isSpeaking ? "speaking" : "listening") : live ? "idle" : "off";
+  const empty = msgs.length === 0 && !result && !viewing && !scoring && !live && !error;
+
+  // Scoring progress follows elapsed time up to "Scoring answer", then waits for the server.
+  useEffect(() => {
+    if (!scoring) return;
+    const timers = STEP_AT_MS.slice(1).map((ms, i) => window.setTimeout(() => setStep(i + 1), ms));
+    return () => timers.forEach(window.clearTimeout);
+  }, [scoring]);
+
+  // Time left, shown while connected.
+  useEffect(() => {
+    if (!connected) return;
+    const t = window.setInterval(() => setLeft(Math.max(0, LOCAL_LIMIT_SEC - (Date.now() - startedAt.current) / 1000)), 1000);
+    return () => window.clearInterval(t);
+  }, [connected]);
+
+  // Keep the newest message in view; move focus to End when the call starts and to the result when it lands.
+  useEffect(() => {
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (viewing) topRef.current?.scrollIntoView({ block: "start" }); // a past session reads from its top
+    else bottom.current?.scrollIntoView({ block: "end", behavior: reduce ? "auto" : "smooth" });
+  }, [msgs, scoring, result, error, viewing]);
+  useEffect(() => {
+    if (connected) endBtn.current?.focus();
+  }, [connected]);
+  useEffect(() => {
+    if (result) resultRef.current?.focus();
+  }, [result]);
+
+  const getVolume = useCallback(() => (conv.isSpeaking ? conv.getOutputVolume() : conv.getInputVolume()), [conv]);
+
+  function reset() {
     setError(null);
-    setLines([]);
+    setMsgs([]);
     setResult(null);
+    setViewing(null);
     setPendingId(null);
     convId.current = null;
-    const r = await fetch("/api/session/start", { method: "POST" });
-    if (!r.ok) return setError(await readError(r));
-    const { signedUrl, question: q, pastGaps, baseline } = (await r.json()) as {
-      signedUrl: string;
-      question: string;
-      pastGaps: string;
-      baseline: boolean;
-    };
+  }
+
+  async function start() {
+    reset();
+    setStarting(true);
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      stream.getTracks().forEach((t) => t.stop());
-    } catch (e) {
-      return setError(e instanceof DOMException && e.name === "NotAllowedError" ? MIC_HELP : "Couldn't open the microphone.");
+      const r = await fetch("/api/session/start", { method: "POST" });
+      if (!r.ok) return setError(await readError(r));
+      const { signedUrl, question: q, pastGaps, baseline } = (await r.json()) as {
+        signedUrl: string;
+        question: string;
+        pastGaps: string;
+        baseline: boolean;
+      };
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach((t) => t.stop());
+      } catch (e) {
+        return setError(e instanceof DOMException && e.name === "NotAllowedError" ? MIC_HELP : "Couldn't open the microphone.");
+      }
+      setBaselineHint(baseline);
+      conv.startSession({ signedUrl, dynamicVariables: { question: q, past_gaps: pastGaps } });
+    } catch {
+      setError("Couldn't reach the server to start.");
+    } finally {
+      setStarting(false);
     }
-    setQuestion(q);
-    setBaselineHint(baseline);
-    conv.startSession({ signedUrl, dynamicVariables: { question: q, past_gaps: pastGaps } });
   }
 
   async function remove(id: string) {
     const r = await fetch(`/api/history/${encodeURIComponent(id)}`, { method: "DELETE" });
     if (!r.ok) setHistoryError(await readError(r));
-    else await loadHistory();
+    else {
+      if (viewing?.session.id === id) reset();
+      await loadHistory();
+    }
   }
 
   async function clearAll() {
     if (!window.confirm("Delete all saved sessions? This can't be undone.")) return;
     const r = await fetch("/api/history", { method: "DELETE" });
     if (!r.ok) setHistoryError(await readError(r));
-    else await loadHistory();
+    else {
+      if (viewing) reset();
+      await loadHistory();
+    }
   }
 
-  const live = conv.status === "connected" || conv.status === "connecting";
+  function openPast(rec: SessionRecord) {
+    if (live || scoring) return;
+    reset();
+    setViewing(rec);
+    setSideOpen(false);
+  }
+
+  function newInterview() {
+    if (live || scoring) return;
+    reset();
+    setSideOpen(false);
+  }
+
+  const busy = live || scoring;
+  const status = scoring ? (
+    <>Scoring <b>your answer</b></>
+  ) : conv.status === "connecting" ? (
+    <b>Connecting</b>
+  ) : conv.isSpeaking ? (
+    <>Interviewer <b>speaking</b>. Talk to interrupt</>
+  ) : (
+    <><b>Listening</b> take your time</>
+  );
+
   return (
-    <main>
-      <h1>Voice Mock Interviewer</h1>
-      <p>One behavioral question, up to two follow-ups, then written feedback. Status: <b>{conv.status}</b>{conv.status === "connected" && <> · {conv.isSpeaking ? "interviewer speaking" : "listening"}</>}</p>
-      <p style={{ display: "flex", gap: 8 }}>
-        <button type="button" onClick={start} disabled={live || scoring}>Start</button>
-        <button type="button" onClick={() => conv.endSession()} disabled={!live}>End</button>
-      </p>
-      {baselineHint && live && <p><small>First session: this one is your baseline.</small></p>}
-      {error && (
-        <p role="alert" style={{ color: "crimson" }}>
-          {error}{" "}
-          {pendingId && !live && !scoring && (
-            <button type="button" onClick={() => void finish(pendingId)}>Try scoring again</button>
+    <div className={`app${historyOn ? " has-side" : ""}`}>
+      <a className="skip" href="#composer">Skip to message box</a>
+      {historyOn && (
+        <nav className={`side${sideOpen ? " open" : ""}`} aria-label="Past sessions" id="side">
+          <button className="new" type="button" onClick={newInterview} disabled={busy}>
+            <Icon d={I.plus} /> New interview
+          </button>
+          <h2>Last sessions</h2>
+          {history.length === 0 ? (
+            <p className="side-note">None yet.</p>
+          ) : (
+            <ul>
+              {history.map((h) => (
+                <li key={h.session.id}>
+                  <button
+                    type="button"
+                    className="item"
+                    aria-current={viewing?.session.id === h.session.id ? "true" : undefined}
+                    onClick={() => openPast(h)}
+                    disabled={busy}
+                  >
+                    {h.answers[0]?.story_label || "Session"}
+                    <small>{new Date(h.session.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</small>
+                  </button>
+                </li>
+              ))}
+            </ul>
           )}
-        </p>
-      )}
-      {scoring && <p role="status">Scoring your answer. This can take up to a minute.</p>}
-
-      {question && (
-        <>
-          <h2>Transcript</h2>
-          <p><small>Question: {question}</small></p>
-          <ol aria-live="polite" style={{ listStyle: "none", padding: 0 }}>
-            {lines.map((l, i) => (
-              <li key={i} style={{ margin: "8px 0", textAlign: l.role === "user" ? "right" : "left" }}>
-                <small>{l.role === "user" ? "You" : "Interviewer"}</small>
-                <div style={{ display: "inline-block", maxWidth: "85%", padding: "6px 10px", borderRadius: 8, background: l.role === "user" ? "#e8eefc" : "#f0f0f0" }}>{l.text}</div>
-              </li>
-            ))}
-          </ol>
-        </>
+          {historyError && <p className="side-note" role="alert" style={{ color: "var(--err)" }}>{historyError}</p>}
+          {history.length > 0 && (
+            <button className="clear" type="button" onClick={() => void clearAll()} disabled={busy}>Clear all sessions</button>
+          )}
+        </nav>
       )}
 
-      {result && (
-        <>
-          <h2>Result</h2>
-          <ResultView record={result.record} baseline={result.baseline} trends={result.trends} />
-          {!result.vendorDeleted && <p><small>The call couldn't be deleted at ElevenLabs right now. It is removed there within minutes anyway.</small></p>}
-        </>
-      )}
+      <main className="col" id="main">
+        <header className="top">
+          <div className="top-l">
+            {historyOn && (
+              <button className="ibtn menu-btn" type="button" aria-label="Past sessions" aria-expanded={sideOpen} aria-controls="side" onClick={() => setSideOpen((o) => !o)}>
+                <Icon d={I.menu} size={18} />
+              </button>
+            )}
+            <h1 className="logo"><MiniOrb />Pushback</h1>
+          </div>
+          <div className="chips">
+            {connected && <span className="chip"><span className="dot" aria-hidden="true" />Live</span>}
+            {connected && <span className="chip" role="timer" aria-label={`${clock(left)} left`}>{clock(left)} left</span>}
+            {!live && !scoring && result && <span className="chip opt">Call ended</span>}
+            {!live && !scoring && !result && !viewing && <span className="chip opt">Behavioral</span>}
+            {!live && !scoring && !result && !viewing && historyOn && <span className="chip opt">Local, 15 min</span>}
+            {viewing && (
+              <button className="ibtn" type="button" aria-label="Delete this session" onClick={() => void remove(viewing.session.id)}>
+                <Icon d={I.trash} />
+              </button>
+            )}
+            {(result || viewing) && !busy && <button className="btn" type="button" onClick={newInterview}>New interview</button>}
+          </div>
+        </header>
 
-      <h2>Past sessions</h2>
-      {historyError && <p role="alert" style={{ color: "crimson" }}>{historyError}</p>}
-      {history.length === 0 ? (
-        <p>None yet.</p>
-      ) : (
-        <>
-          <ul style={{ paddingLeft: 0, listStyle: "none" }}>
-            {history.map((h) => (
-              <li key={h.session.id} style={{ margin: "8px 0" }}>
-                <details>
-                  <summary>
-                    {new Date(h.session.created_at).toLocaleString()} · {h.answers[0]?.story_label ?? "session"} · gaps: {h.answers[0]?.gaps.length ?? 0}
-                  </summary>
-                  <ResultView record={h} />
-                </details>
-                <button type="button" onClick={() => void remove(h.session.id)}>Delete this session</button>
-              </li>
-            ))}
-          </ul>
-          <button type="button" onClick={() => void clearAll()}>Clear all sessions</button>
-        </>
-      )}
-    </main>
+        <div className="scroll">
+          {empty ? (
+            <div className="empty">
+              <Orb state="idle" size={110} />
+              <h2>Practice an answer out loud</h2>
+              <p>One behavioral question. Up to two follow-ups aimed at what your answer leaves out. Then the one thing to fix.</p>
+              <ul className="sugs">
+                <li className="sug"><small>Skip the result and it asks</small>How did you measure it?</li>
+                <li className="sug"><small>Blur who decided and it asks</small>What did you personally decide?</li>
+              </ul>
+            </div>
+          ) : (
+            <div className="thread" role="log" aria-label="Interview" aria-live="polite" aria-relevant="additions">
+              <div ref={topRef} />
+              {baselineHint && live && <p className="hint">First session: this one is your baseline.</p>}
+              {msgs.map((m) =>
+                m.role === "ai" ? (
+                  <div className="msg ai" key={m.id}>
+                    <MiniOrb />
+                    <div className="t"><span className="sr">Interviewer: </span>{m.text}</div>
+                  </div>
+                ) : (
+                  <div className="msg you" key={m.id}>
+                    <div className="b"><span className="sr">You: </span>{m.text}</div>
+                  </div>
+                ),
+              )}
+              {scoring && (
+                <div className="msg ai">
+                  <Orb state="thinking" size={20} />
+                  <Progress step={step} />
+                </div>
+              )}
+              {error && (
+                <div className="msg ai err" role="alert">
+                  <MiniOrb />
+                  <div className="t">
+                    {error}
+                    {pendingId && !live && !scoring && (
+                      <button className="retry" type="button" onClick={() => void finish(pendingId)}>Try scoring again</button>
+                    )}
+                  </div>
+                </div>
+              )}
+              {result && (
+                <div className="msg ai" ref={resultRef} tabIndex={-1} aria-label="Result">
+                  <MiniOrb />
+                  <ResultView
+                    record={result.record}
+                    baseline={result.baseline}
+                    trends={result.trends}
+                    saved={
+                      result.vendorDeleted
+                        ? historyOn ? "Saved to the history file on this laptop, masked. The call was deleted at ElevenLabs." : undefined
+                        : "The call couldn't be deleted at ElevenLabs right now. It is removed there within minutes anyway."
+                    }
+                  />
+                </div>
+              )}
+              {viewing && (
+                <div className="msg ai" aria-label="Past session">
+                  <MiniOrb />
+                  <ResultView record={viewing} saved="Saved on this laptop, masked." />
+                </div>
+              )}
+              <div ref={bottom} />
+            </div>
+          )}
+        </div>
+
+        {live && (
+          <div className="dock">
+            <Orb state={orbState} size={84} getVolume={getVolume} />
+            <span className="status" role="status">{status}</span>
+          </div>
+        )}
+
+        <div className="composer" id="composer">
+          <label htmlFor="msg" className="sr">Message</label>
+          <input id="msg" type="text" disabled placeholder={scoring ? "Scoring..." : live ? "Typing arrives soon. Speak your answer." : "Start by voice..."} autoComplete="off" />
+          <div className="crow">
+            {live ? (
+              <button className="ibtn" type="button" aria-pressed={conv.isMuted} aria-label={conv.isMuted ? "Unmute microphone" : "Mute microphone"} onClick={() => conv.setMuted(!conv.isMuted)} disabled={!connected}>
+                <Icon d={conv.isMuted ? I.micoff : I.mic} size={17} />
+              </button>
+            ) : (
+              <span />
+            )}
+            <div className="r">
+              {live ? (
+                <button className="end" type="button" ref={endBtn} onClick={() => conv.endSession()}>
+                  <Icon d={I.phone} size={15} /> End
+                </button>
+              ) : (
+                <button className="voice" type="button" onClick={() => void start()} disabled={scoring || starting}>
+                  <MiniOrb />
+                  {starting ? "Starting..." : result || viewing || error ? "Start a new voice interview" : "Start voice interview"}
+                </button>
+              )}
+              <button className="send" type="button" aria-label="Send message" disabled>
+                <Icon d={I.up} size={15} />
+              </button>
+            </div>
+          </div>
+        </div>
+        <div className="foot">Voice by ElevenLabs. Scored by Anthropic. Only masked text is saved, on this laptop.</div>
+      </main>
+    </div>
   );
 }
 
