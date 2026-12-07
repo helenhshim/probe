@@ -9,6 +9,8 @@ export type RawTurn = {
   role: "user" | "agent";
   message: string | null;
   time_in_call_secs: number;
+  /** "audio" for speech, "text" for a typed reply (seen in spike run 3). Missing counts as spoken. */
+  source_medium?: "audio" | "text" | null;
   tool_calls?: { tool_name?: string }[];
 };
 
@@ -100,6 +102,8 @@ export function mapTranscript(raw: RawTurn[] | undefined): Turn[] {
       role: t.role === "agent" ? "interviewer" : "candidate",
       text,
       timeSec: t.time_in_call_secs,
+      // Only the user's turns can be typed. Typed turns stay out of the spoken length and filler counts.
+      ...(t.role === "user" && t.source_medium === "text" ? { typed: true } : {}),
     });
   }
   return turns;

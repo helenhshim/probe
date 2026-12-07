@@ -9,7 +9,7 @@ import type { GapId, SessionRecord } from "../core/schema";
 import { MiniOrb, Orb, type OrbState } from "./components/Orb";
 import { ResultView } from "./components/ResultView";
 
-type Msg = { id: number; role: "ai" | "you"; text: string };
+type Msg = { id: number; role: "ai" | "you"; text: string; typed: boolean };
 type Finished = { record: SessionRecord; baseline: boolean; trends: Partial<Record<GapId, GapTrend>>; vendorDeleted: boolean };
 
 const MIC_HELP =
@@ -18,6 +18,11 @@ const LOCAL_LIMIT_SEC = 900;
 /** Shown while the finish route works. The route is one request, so these steps follow elapsed time, not server events. */
 const STEPS = ["Got transcript", "Masked contacts", "Scoring answer", "Masking names", "Deleting call"];
 const STEP_AT_MS = [0, 1200, 2600];
+/** A typed reply may come back as a user transcript. Skip an echo of the same text seen within this window. */
+const ECHO_WINDOW_MS = 15000;
+/** Spike run 3: one typed turn got no reply. If the interviewer says nothing this long after a typed reply, say so. */
+const NO_REPLY_MS = 12000;
+const norm = (t: string) => t.trim().replace(/\s+/g, " ").toLowerCase();
 
 async function readError(r: Response): Promise<string> {
   try {
@@ -84,6 +89,10 @@ function Interview() {
   const [starting, setStarting] = useState(false);
   const [left, setLeft] = useState(LOCAL_LIMIT_SEC);
   const [pendingId, setPendingId] = useState<string | null>(null);
+  const [draft, setDraft] = useState("");
+  const typedEchoes = useRef<{ text: string; at: number }[]>([]);
+  const [noReply, setNoReply] = useState(false);
+  const noReplyTimer = useRef<number | undefined>(undefined);
   const convId = useRef<string | null>(null);
   const finishing = useRef(false);
   const startedAt = useRef(0);
@@ -102,9 +111,16 @@ function Interview() {
     setHistory((await r.json()) as SessionRecord[]);
   }, []);
 
+  useEffect(() => () => window.clearTimeout(noReplyTimer.current), []);
+
   useEffect(() => {
     void loadHistory();
   }, [loadHistory]);
+
+  const clearNoReply = useCallback(() => {
+    window.clearTimeout(noReplyTimer.current);
+    setNoReply(false);
+  }, []);
 
   const finish = useCallback(
     async (id: string) => {
@@ -143,9 +159,21 @@ function Interview() {
       setLeft(LOCAL_LIMIT_SEC);
       setPendingId(conversationId);
     },
-    onMessage: (m) => setMsgs((l) => [...l, { id: nextId.current++, role: m.role === "user" ? "you" : "ai", text: m.message }]),
+    onMessage: (m) => {
+      if (m.role === "user") {
+        // Drop the echo of a typed reply (already shown, tagged) so it doesn't appear twice.
+        const now = Date.now();
+        const pending = typedEchoes.current.filter((e) => now - e.at < ECHO_WINDOW_MS);
+        const hit = pending.findIndex((e) => e.text === norm(m.message));
+        typedEchoes.current = pending.filter((_, i) => i !== hit);
+        if (hit !== -1) return;
+      }
+      if (m.role !== "user") clearNoReply();
+      setMsgs((l) => [...l, { id: nextId.current++, role: m.role === "user" ? "you" : "ai", text: m.message, typed: false }]);
+    },
     onDisconnect: (d) => {
       if (d.reason === "error") setError(`The call dropped: ${d.message}`);
+      clearNoReply();
       if (convId.current) void finish(convId.current);
     },
     onError: (message) => setError(String(message)),
@@ -192,6 +220,25 @@ function Interview() {
     setViewing(null);
     setPendingId(null);
     convId.current = null;
+    typedEchoes.current = [];
+    clearNoReply();
+    setDraft("");
+  }
+
+  function sendTyped(e: React.FormEvent) {
+    e.preventDefault();
+    const text = draft.trim();
+    if (!text || !connected) return;
+    try {
+      conv.sendUserMessage(text);
+    } catch {
+      return setError("Couldn't send that message. Try again, or speak your answer.");
+    }
+    typedEchoes.current.push({ text: norm(text), at: Date.now() });
+    setMsgs((l) => [...l, { id: nextId.current++, role: "you", text, typed: true }]);
+    setDraft("");
+    clearNoReply();
+    noReplyTimer.current = window.setTimeout(() => setNoReply(true), NO_REPLY_MS);
   }
 
   async function start() {
@@ -348,7 +395,10 @@ function Interview() {
                   </div>
                 ) : (
                   <div className="msg you" key={m.id}>
-                    <div className="b"><span className="sr">You: </span>{m.text}</div>
+                    <div className="b">
+                      <span className="sr">You{m.typed ? " (typed)" : ""}: </span>{m.text}
+                      {m.typed && <span className="tag" aria-hidden="true">typed</span>}
+                    </div>
                   </div>
                 ),
               )}
@@ -402,9 +452,21 @@ function Interview() {
           </div>
         )}
 
-        <div className="composer" id="composer">
+        <form className="composer" id="composer" onSubmit={sendTyped}>
           <label htmlFor="msg" className="sr">Message</label>
-          <input id="msg" type="text" disabled placeholder={scoring ? "Scoring..." : live ? "Typing arrives soon. Speak your answer." : "Start by voice..."} autoComplete="off" />
+          <input
+            id="msg"
+            type="text"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            disabled={!connected}
+            placeholder={scoring ? "Scoring..." : connected ? "Type a reply, or just speak" : live ? "Connecting..." : "Start by voice..."}
+            autoComplete="off"
+            enterKeyHint="send"
+          />
+          {noReply && connected && (
+            <p className="noreply" role="status">No reply to your typed message yet. Try speaking, or send it again.</p>
+          )}
           <div className="crow">
             {live ? (
               <button className="ibtn" type="button" aria-pressed={conv.isMuted} aria-label={conv.isMuted ? "Unmute microphone" : "Mute microphone"} onClick={() => conv.setMuted(!conv.isMuted)} disabled={!connected}>
@@ -424,12 +486,12 @@ function Interview() {
                   {starting ? "Starting..." : result || viewing || error ? "Start a new voice interview" : "Start voice interview"}
                 </button>
               )}
-              <button className="send" type="button" aria-label="Send message" disabled>
+              <button className="send" type="submit" aria-label="Send message" disabled={!connected || !draft.trim()}>
                 <Icon d={I.up} size={15} />
               </button>
             </div>
           </div>
-        </div>
+        </form>
         <div className="foot">Voice by ElevenLabs. Scored by Anthropic. Only masked text is saved, on this laptop.</div>
       </main>
     </div>
