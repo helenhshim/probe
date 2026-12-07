@@ -308,7 +308,7 @@ function Interview() {
                 <Icon d={I.menu} size={18} />
               </button>
             )}
-            <h1 className="logo"><MiniOrb />Pushback</h1>
+            <h1 className="logo"><MiniOrb />Probe</h1>
           </div>
           <div className="chips">
             {connected && <span className="chip"><span className="dot" aria-hidden="true" />Live</span>}

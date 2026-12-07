@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Pushback: voice mock interviewer",
+  title: "Probe: voice mock interviewer",
   description: "Practice a behavioral answer out loud and get probed on what's missing.",
 };
 
