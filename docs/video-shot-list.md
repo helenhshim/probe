@@ -31,4 +31,4 @@ Follow-up answer: "The pilot group finished setup faster than the control group,
 ## After recording
 
 - Watch it once with the sound off and once with it on, looking only for personal details.
-- Put the link in the README under "Video (60 s)" and tell the session that is tracking this ticket.
+- Add the video link (and a screenshot of the result view) near the top of the README, under the intro bullets.

@@ -9,8 +9,6 @@ Probe is a voice mock interviewer. Practice a behavioral PM interview out loud: 
 
 Stack: TypeScript, Next.js, the Anthropic SDK, zod, Vitest.
 
-**Video (60 s):** _link coming soon_
-
 ## How it works
 
 1. The browser asks the server to start a session. The server picks a question, fetches a signed ElevenLabs URL and returns it. API keys never reach the browser.
