@@ -86,6 +86,9 @@ npm run build && npm run bundle-check   # checks that no key reached the browser
 | `ELEVENLABS_DEMO_AGENT_ID` | Filled in by `npm run demo-agent -- --apply`. |
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | The cap counter. `KV_REST_API_URL` and `KV_REST_API_TOKEN` (the Vercel Marketplace names) also work. If Redis is missing or down, the demo refuses to start calls instead of running uncapped. |
 | `DEMO_DAILY_CAP` | Starts allowed per UTC day. Default 15. The demo agent's own daily call limit is set to the same number. |
+| `DEMO_PER_VISITOR_CAP` | Starts one visitor may use per UTC day. Default 3. Counted per salted hash of the IP address, so the daily cap can't be used up by one person. |
+| `DEMO_IP_SALT` | Secret salt for that hash. Set it to a long random string so the hashes can't be reversed. |
+| `ELEVENLABS_USD_PER_MIN` | Optional, used only by `npm run usage` to estimate voice cost. Depends on your ElevenLabs plan. |
 | `DEMO_PRIVACY_URL`, `DEMO_VIDEO_URL` | Optional. A link to this privacy note for the consent screen, and a walkthrough video link shown when the cap is hit. |
 
 The page is served with a strict Content Security Policy (a nonce per request, no third-party scripts), and the voice SDK's audio worklets are copied from `node_modules` into `public/elevenlabs/` at build time so the policy needs no `blob:` or `data:` exceptions.
@@ -105,12 +108,16 @@ There are two vendor paths.
 
 Both vendors handle that data under their own policies, which this project does not control. Don't say anything you would not want a vendor to process, and don't name other people or share confidential numbers.
 
+### Watching spend
+
+`npm run usage` prints the last 7 days of starts, call minutes and grading tokens with estimated cost (`npm run usage -- 30` for a month). It reads the Redis counters, so run `vercel env pull .env.local --environment production` first. Set `ELEVENLABS_USD_PER_MIN` to see voice cost. The hard stops live at the vendors: set a monthly spend limit in the Anthropic console, usage alerts at ElevenLabs, and a spend limit in Vercel.
+
 ### What the hosted demo keeps
 
 **Nothing about you.** The demo writes no transcript, record or result anywhere: not to disk, not to a database. The result exists on your screen until you leave the page. Specifically:
 
 - **Our server** holds your transcript only in memory for the seconds it takes to mask and grade it. The demo uses a store that discards everything.
-- **Redis** holds a count of how many interviews were started today, and the IDs of calls already graded (so a call is graded once). No content, and both expire by themselves.
+- **Redis** holds counts and nothing else: how many interviews were started today, how many your network address has started (stored as a salted hash, never the address itself), daily totals for the owner's cost report (calls, call minutes, grading token counts), and the IDs of calls already graded (so a call is graded once). No content, and every key expires by itself.
 - **Your browser** keeps one flag, saying you accepted this note. It is never sent anywhere.
 - **Vercel**, which hosts the app, sees ordinary web requests (such as your IP address and request times) the way any host does.
 - There is no account, no analytics and no tracking cookie. To delete your data there is nothing to delete on our side, and the call at ElevenLabs is deleted automatically as described above.

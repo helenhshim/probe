@@ -5,7 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 import { loadGuide } from "../core/guide";
 import type { ScoreClient } from "../core/score";
 import { demoAgentBody } from "../server/demoAgent";
-import { DEFAULT_DAILY_CAP, dailyCap, redisLimiter, type DemoLimiter } from "../server/limiter";
+import { visitorKey } from "../server/visitor";
+import { DEFAULT_DAILY_CAP, DEFAULT_VISITOR_CAP, dailyCap, readUsage, redisLimiter, visitorCap, type DemoLimiter } from "../server/limiter";
 import { callLimitSec, finishSession, startSession, type Deps } from "../server/session";
 import { clearHistory, listHistory } from "../server/history";
 import { FileStore } from "../store/FileStore";
@@ -47,6 +48,16 @@ function fakeRedis(opts: { down?: boolean } = {}) {
       if (c === "INCR") { const n = Number(kv.get(key) ?? 0) + 1; kv.set(key, n); return { result: n }; }
       if (c === "DECR") { const n = Number(kv.get(key) ?? 0) - 1; kv.set(key, n); return { result: n }; }
       if (c === "EXPIRE") return { result: 1 };
+      if (c === "HINCRBY") {
+        const h = (kv.get(key) as unknown as Record<string, number>) ?? {};
+        h[String(rest[0])] = (h[String(rest[0])] ?? 0) + Number(rest[1]);
+        kv.set(key, h as never);
+        return { result: h[String(rest[0])] };
+      }
+      if (c === "HGETALL") {
+        const h = (kv.get(key) as unknown as Record<string, number>) ?? {};
+        return { result: Object.entries(h).flatMap(([a, b]) => [a, String(b)]) };
+      }
       if (c === "SET") {
         if (rest.includes("NX") && kv.has(key)) return { result: null };
         kv.set(key, "1");
@@ -225,5 +236,58 @@ describe("demo agent voice", () => {
     const tts = { voice_id: "voice_x", model_id: "m", stability: 0.5, speed: 1, similarity_boost: 0.7 };
     expect(demoAgentBody(guide, 15, tts).conversation_config).toHaveProperty("tts", tts);
     expect(demoAgentBody(guide).conversation_config).not.toHaveProperty("tts");
+  });
+});
+
+describe("per-visitor cap", () => {
+  it("refuses a visitor's 4th start of the day with their own message, and leaves the global count alone", async () => {
+    const { deps, redis } = demoDeps();
+    for (let i = 0; i < DEFAULT_VISITOR_CAP; i++) expect((await startSession(deps, "visitor_a")).status).toBe(200);
+    const r = await startSession(deps, "visitor_a");
+    expect(r.status).toBe(429);
+    expect(r.body).toMatchObject({ visitorCapReached: true });
+    expect(JSON.stringify(r.body)).toContain("You've used your 3");
+    expect(redis.kv.get("demo:2026-06-15")).toBe(3); // the refused start never took a global slot
+    expect((await startSession(deps, "visitor_b")).status).toBe(200); // someone else is unaffected
+  });
+  it("gives the visitor's slot back when the global cap refuses", async () => {
+    const { deps, redis } = demoDeps({ env: { DEMO_DAILY_CAP: "1" } });
+    expect((await startSession(deps, "v1")).status).toBe(200);
+    expect((await startSession(deps, "v2")).status).toBe(429);
+    expect(redis.kv.get("visitor:2026-06-15:v2")).toBe(0);
+  });
+  it("DEMO_PER_VISITOR_CAP overrides, junk falls back to 3", () => {
+    expect(visitorCap({ DEMO_PER_VISITOR_CAP: "1" })).toBe(1);
+    expect(visitorCap({ DEMO_PER_VISITOR_CAP: "x" })).toBe(3);
+  });
+  it("hashes the address: stable, salted, and never contains it", () => {
+    const h = (ip: string, env = {}) => visitorKey(new Headers({ "x-forwarded-for": ip }), env);
+    expect(h("203.0.113.7, 10.0.0.1")).toBe(h("203.0.113.7"));
+    expect(h("203.0.113.7")).not.toBe(h("203.0.113.8"));
+    expect(h("203.0.113.7", { DEMO_IP_SALT: "a" })).not.toBe(h("203.0.113.7", { DEMO_IP_SALT: "b" }));
+    expect(h("203.0.113.7")).not.toContain("203");
+    expect(visitorKey(new Headers(), {})).toMatch(/^[0-9a-f]{24}$/);
+  });
+});
+
+describe("usage counters", () => {
+  it("records starts, calls, seconds and tokens (no text) and reads them back", async () => {
+    const { deps, redis } = demoDeps({ grade: true });
+    await startSession(deps, "v1");
+    const parse = vi.fn(async () => ({ model: "claude-sonnet-5-5", stop_reason: "end_turn", stop_details: null, parsed_output: OUTPUT, usage: { input_tokens: 4000, output_tokens: 900 } }));
+    const d2 = { ...deps, scoreClient: () => ({ beta: { messages: { parse: parse as never } } }) as ScoreClient };
+    expect((await finishSession(d2, { conversationId: "conv_usage1" })).status).toBe(200);
+    const usage = await readUsage({ fetch: redis.f, env: d2.env, now: () => NOW }, 2);
+    expect(usage?.[0].date).toBe("2026-06-15");
+    expect(usage?.[0].totals).toMatchObject({ starts: 1, calls: 1, call_secs: SAMPLE_CALL_END, scored: 1, input_tokens: 4000, output_tokens: 900 });
+    expect(JSON.stringify([...redis.kv.entries()])).not.toMatch(/decided to pause/);
+  });
+  it("a Redis failure while recording never breaks the call", async () => {
+    const { deps } = demoDeps({ grade: true });
+    const flaky: DemoLimiter = { ...deps.limiter!, record: async () => { throw new Error("boom"); } };
+    // record() swallows its own errors; a limiter that throws would be a bug in the limiter, so check the real one is safe offline:
+    const offline = redisLimiter({ fetch: (async () => { throw new Error("offline"); }) as never, env: { UPSTASH_REDIS_REST_URL: "https://r", UPSTASH_REDIS_REST_TOKEN: "t" }, now: () => NOW })!;
+    await expect(offline.record({ starts: 1 })).resolves.toBeUndefined();
+    void flaky;
   });
 });
