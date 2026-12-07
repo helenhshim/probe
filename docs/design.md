@@ -176,7 +176,7 @@ The core (`core/`) is written once in phase 1 and not touched in phase 2. Phase 
 | Validation | zod schemas shared by routes, the Claude call, the store and tests | One record shape everywhere |
 | Tests | Vitest for redaction, past gaps, metrics, history pruning, caps | The privacy rules are code, so they get tests |
 
-Repo: public GitHub `voice-mock-interviewer`. TypeScript throughout, including the eval script.
+Repo: public GitHub `probe`. TypeScript throughout, including the eval script.
 
 ## 2. Architecture
 
