@@ -52,8 +52,12 @@ function agentFor(env: Deps["env"]): string | undefined {
   return appMode(env) === "local" ? env.ELEVENLABS_LOCAL_AGENT_ID : env.ELEVENLABS_DEMO_AGENT_ID;
 }
 
-/** `visitor` is the hashed visitor key from the route (server/visitor.ts). Demo only. */
-export async function startSession(d: Deps, visitor?: string): Promise<Reply> {
+/**
+ * `visitor` is the hashed visitor key from the route (server/visitor.ts). Demo only.
+ * `questionId` asks for one guide question again ("Try this question again"). Local only; an
+ * unknown ID is ignored and the usual pick applies. The demo agent's question is fixed.
+ */
+export async function startSession(d: Deps, visitor?: string, questionId?: unknown): Promise<Reply> {
   const key = d.env.ELEVENLABS_API_KEY;
   const agent = agentFor(d.env);
   if (!key || !agent) return err(500, "The ElevenLabs key or agent ID is not set on the server.");
@@ -90,11 +94,12 @@ export async function startSession(d: Deps, visitor?: string): Promise<Reply> {
   }
   try {
     const history = await d.store.list();
-    const question = pickQuestion(d.guide, appMode(d.env), history);
+    const again = !demo && typeof questionId === "string" ? d.guide.questions.find((q) => q.id === questionId) : undefined;
+    const question = again ?? pickQuestion(d.guide, appMode(d.env), history);
     const pastGaps = interviewerPastGaps(history, (g) => gapLabel(d.guide, g));
     const signedUrl = await getSignedUrl(d.fetch, key, agent);
     if (demo) await d.limiter?.record({ starts: 1 });
-    return { status: 200, body: { signedUrl, question: question.text, pastGaps, baseline: !demo && history.length === 0 } };
+    return { status: 200, body: { signedUrl, question: question.text, questionId: question.id, pastGaps, baseline: !demo && history.length === 0 } };
   } catch (e) {
     // A start that never reached the browser shouldn't use up one of today's slots.
     if (counted) await d.limiter?.release();

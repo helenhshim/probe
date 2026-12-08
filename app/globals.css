@@ -154,12 +154,19 @@ button:disabled { cursor: not-allowed; }
 .side h2 { font: 500 11px var(--sans); color: var(--muted); margin: 14px 10px 4px; }
 .side ul { list-style: none; margin: 0; padding: 0; }
 .side .item {
-  display: block; width: 100%; text-align: left; padding: 7px 10px; border: 0; background: transparent;
-  border-radius: var(--r-md); color: var(--body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; align-items: center;
+  width: 100%; text-align: left; padding: 7px 10px; border: 0; background: transparent;
+  border-radius: var(--r-md); color: var(--body);
 }
+.side .item-t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.side .item .score-tag { grid-column: 2; grid-row: 1 / span 2; }
 .side .item:hover { background: var(--strong); color: var(--ink); }
 .side .item[aria-current="true"] { background: var(--strong); color: var(--ink); }
-.side .item small { display: block; color: var(--muted); font-size: 11.5px; }
+.side .item small { grid-column: 1; color: var(--muted); font-size: 11.5px; }
+.score-tag { display: inline-flex; align-items: center; gap: 5px; font: 500 12px var(--sans); font-variant-numeric: tabular-nums; color: var(--body); }
+.score-tag::before { content: ""; width: 7px; height: 7px; border-radius: 50%; }
+.score-tag.pass::before { background: var(--ok); }
+.score-tag.fail::before { background: var(--miss); }
 .side .clear { margin-top: auto; padding: 7px 10px; border: 0; background: transparent; text-align: left; color: var(--err); border-radius: var(--r-md); }
 .side .clear:hover { background: var(--miss-bg); }
 .side-note { color: var(--muted); padding: 6px 10px; margin: 0; }
@@ -213,6 +220,9 @@ button:disabled { cursor: not-allowed; }
   box-shadow: 0 6px 20px -14px rgba(0, 0, 0, 0.25); flex: none;
 }
 .composer:focus-within { border-color: var(--muted-soft); }
+/* Idle: a start bar. A hint on the left, the one Start button on the right; stacks on narrow screens. */
+.composer.idle { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 10px 10px 16px; }
+.idle-hint { margin: 0; flex: 1 1 220px; font-size: 13px; color: var(--muted); }
 .composer input { width: 100%; border: 0; outline: 0; background: transparent; padding: 4px 0 8px; font-size: 15px; }
 .composer input::placeholder { color: var(--muted-soft); }
 .composer input:disabled { cursor: not-allowed; }
@@ -356,6 +366,7 @@ button:disabled { cursor: not-allowed; }
 .excerpt { font-size: 12.5px; color: var(--body); }
 .excerpt summary { cursor: pointer; color: var(--ink); font-weight: 500; }
 .excerpt > p { margin: 8px 0 0; white-space: pre-wrap; font: 12px/1.6 var(--mono); background: var(--strong); padding: 10px; border-radius: var(--r-md); overflow-wrap: anywhere; }
+.retry-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 0; border-top: 1px solid var(--hair); font-size: 12.5px; color: var(--muted); }
 .saved { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); padding-top: 10px; border-top: 1px solid var(--hair); }
 .saved .mini { width: 14px; height: 14px; }
 
