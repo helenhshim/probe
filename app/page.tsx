@@ -5,7 +5,7 @@
 import { ConversationProvider, useConversation } from "@elevenlabs/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { hasConsent, saveConsent } from "../core/consent";
-import { scoreOf } from "../core/result";
+import { passes, scoreOf } from "../core/result";
 import type { GapTrend } from "../core/pastGaps";
 import { echoKey, forAgent } from "../core/typed";
 import type { GapId, SessionRecord } from "../core/schema";
@@ -70,6 +70,17 @@ const I = {
 
 /** One row per step, stacked. Done rows get a check, the current row a spinner and a shimmer, later rows stay muted.
  * A row's class change replays its CSS entry animation, so each step slides in as it starts. */
+/** A past session's score in the history list: a pass or fail dot, then the number. */
+function ScoreTag({ score }: { score: number }) {
+  const pass = passes(score);
+  return (
+    <span className={`score-tag ${pass ? "pass" : "fail"}`}>
+      <span className="sr-only">{pass ? "Pass" : "Fail"}, score </span>
+      {score}
+    </span>
+  );
+}
+
 function Progress({ step }: { step: number }) {
   const said = `Scoring progress: step ${step + 1} of ${STEPS.length}, ${STEPS[step].toLowerCase()}`;
   return (
@@ -103,6 +114,8 @@ function Interview() {
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [sideOpen, setSideOpen] = useState(false);
   /** Which destructive action is waiting for a yes: one session (its id) or all of them. */
+  /** The question a "Try this question again" asked for, kept across the demo consent sheet. */
+  const retryId = useRef<string | undefined>(undefined);
   const [confirming, setConfirming] = useState<{ kind: "one"; id: string } | { kind: "all" } | null>(null);
   const menuBtn = useRef<HTMLButtonElement>(null);
   const sideRef = useRef<HTMLElement>(null);
@@ -303,16 +316,22 @@ function Interview() {
   }
 
   /** The demo asks for consent first (once per version). Nothing is sent to the server until then. */
-  function begin() {
+  function begin(questionId?: string) {
+    retryId.current = questionId;
     if (mode === "demo" && !hasConsent(window.localStorage)) return setConsentOpen("ask");
-    void start();
+    void start(questionId);
   }
 
-  async function start() {
+  /** `questionId` asks the same guide question again (local only; the server ignores it in the demo). */
+  async function start(questionId?: string) {
     reset();
     setStarting(true);
     try {
-      const r = await fetch("/api/session/start", { method: "POST" });
+      const r = await fetch("/api/session/start", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(questionId ? { questionId } : {}),
+      });
       if (!r.ok) {
         if (r.status === 429) {
           const b = (await r.json().catch(() => ({}))) as { error?: string; videoUrl?: string | null };
@@ -417,8 +436,11 @@ function Interview() {
                     onClick={() => openPast(h)}
                     disabled={busy}
                   >
-                    {h.answers[0]?.story_label || "Session"}
-                    <small>{new Date(h.session.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</small>
+                    <span className="item-t">{h.answers[0]?.story_label || "Session"}</span>
+                    <small>
+                      {new Date(h.session.created_at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+                    </small>
+                    {h.answers[0] && <ScoreTag score={scoreOf(h.answers[0])} />}
                   </button>
                 </li>
               ))}
@@ -447,14 +469,13 @@ function Interview() {
             {connected && <span className="chip" role="timer" aria-label={`${clock(left)} left`}>{clock(left)} left</span>}
             {!live && !scoring && result && <span className="chip opt">Call ended</span>}
             {!live && !scoring && !result && !viewing && <span className="chip opt">Behavioral</span>}
-            {!live && !scoring && !result && !viewing && mode === "local" && <span className="chip opt">Local, {Math.round(limitSec / 60)} min</span>}
-            {!live && !scoring && !result && !viewing && mode === "demo" && <span className="chip opt">Demo, {Math.round(limitSec / 60)} min</span>}
+            {!live && !scoring && !result && !viewing && mode === "local" && <span className="chip opt">{Math.round(limitSec / 60)} min max</span>}
+            {!live && !scoring && !result && !viewing && mode === "demo" && <span className="chip opt">Demo, {Math.round(limitSec / 60)} min max</span>}
             {viewing && (
               <button className="ibtn" type="button" aria-label="Delete this session" title="Delete this session" onClick={() => setConfirming({ kind: "one", id: viewing.session.id })}>
                 <Icon d={I.trash} />
               </button>
             )}
-            {(result || viewing) && !busy && <button className="btn" type="button" onClick={newInterview}>New interview</button>}
           </div>
         </header>
 
@@ -515,6 +536,7 @@ function Interview() {
                     record={result.record}
                     baseline={result.baseline}
                     previousScore={previousScore(result.record)}
+                    onRetry={busy ? undefined : () => begin(result.record.session.question_id)}
                     saved={
                       result.vendorDeleted
                         ? mode === "demo" ? "Nothing was saved. The call was deleted at ElevenLabs." : "Saved to the history file on this laptop, masked. The call was deleted at ElevenLabs."
@@ -526,7 +548,12 @@ function Interview() {
               {viewing && (
                 <div className="msg ai" aria-label="Past session">
                   <MiniOrb />
-                  <ResultView record={viewing} previousScore={previousScore(viewing)} saved="Saved on this laptop, masked." />
+                  <ResultView
+                    record={viewing}
+                    previousScore={previousScore(viewing)}
+                    onRetry={busy ? undefined : () => begin(viewing.session.question_id)}
+                    saved="Saved on this laptop, masked."
+                  />
                 </div>
               )}
               <div ref={bottom} />
@@ -541,46 +568,50 @@ function Interview() {
           </div>
         )}
 
-        <form className="composer" id="composer" onSubmit={sendTyped}>
-          <label htmlFor="msg" className="sr">Message</label>
-          <input
-            id="msg"
-            type="text"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            disabled={!connected}
-            placeholder={scoring ? "Scoring..." : connected ? "Type a reply, or just speak" : live ? "Connecting..." : "Start by voice..."}
-            autoComplete="off"
-            enterKeyHint="send"
-          />
-          {noReply && connected && (
-            <p className="noreply" role="status">No reply to your typed message yet. Try speaking, or send it again.</p>
-          )}
-          <div className="crow">
-            {live ? (
-              <button className="ibtn" type="button" aria-pressed={conv.isMuted} aria-label={conv.isMuted ? "Unmute microphone" : "Mute microphone"} onClick={() => conv.setMuted(!conv.isMuted)} disabled={!connected}>
-                <Icon d={conv.isMuted ? I.micoff : I.mic} size={17} />
-              </button>
-            ) : (
-              <span />
+        {live ? (
+          <form className="composer" id="composer" onSubmit={sendTyped}>
+            <label htmlFor="msg" className="sr">Message</label>
+            <input
+              id="msg"
+              type="text"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              disabled={!connected}
+              placeholder={connected ? "Type a reply, or just speak" : "Connecting..."}
+              autoComplete="off"
+              enterKeyHint="send"
+            />
+            {noReply && connected && (
+              <p className="noreply" role="status">No reply to your typed message yet. Try speaking, or send it again.</p>
             )}
-            <div className="r">
-              {live ? (
+            <div className="crow">
+              {(
+                <button className="ibtn" type="button" aria-pressed={conv.isMuted} aria-label={conv.isMuted ? "Unmute microphone" : "Mute microphone"} onClick={() => conv.setMuted(!conv.isMuted)} disabled={!connected}>
+                  <Icon d={conv.isMuted ? I.micoff : I.mic} size={17} />
+                </button>
+              )}
+              <div className="r">
                 <button className="end" type="button" ref={endBtn} onClick={() => conv.endSession()}>
                   <Icon d={I.phone} size={15} /> End
                 </button>
-              ) : (
-                <button className="voice" type="button" onClick={begin} disabled={scoring || starting || mode === null}>
-                  <MiniOrb />
-                  {starting ? "Starting..." : result || viewing || error ? "Start a new voice interview" : "Start voice interview"}
+                <button className="send" type="submit" aria-label="Send message" disabled={!connected || !draft.trim()}>
+                  <Icon d={I.up} size={15} />
                 </button>
-              )}
-              <button className="send" type="submit" aria-label="Send message" disabled={!connected || !draft.trim()}>
-                <Icon d={I.up} size={15} />
-              </button>
+              </div>
             </div>
+          </form>
+        ) : (
+          // Before and after a call there is nothing to type into, so the box is a start bar, not a disabled input.
+          <div className="composer idle" id="composer">
+            <p className="idle-hint">
+              {scoring ? "Scoring your answer..." : "The interview starts by voice. Once it starts, you can also type replies."}
+            </p>
+            <button className="voice" type="button" onClick={() => begin()} disabled={scoring || starting || mode === null}>
+              <MiniOrb />
+              {starting ? "Starting..." : result || viewing || error ? "Start a new interview" : "Start voice interview"}
+            </button>
           </div>
-        </form>
+        )}
         <div className="foot">
           {mode === "demo" ? (
             <>
@@ -617,7 +648,7 @@ function Interview() {
                 ? () => {
                     saveConsent(window.localStorage);
                     setConsentOpen(null);
-                    void start();
+                    void start(retryId.current);
                   }
                 : undefined
             }

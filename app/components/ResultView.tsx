@@ -121,12 +121,15 @@ export function ResultView({
   record,
   baseline,
   previousScore,
+  onRetry,
   saved,
 }: {
   record: SessionRecord;
   baseline?: boolean;
   /** The score of the session before this one, if there is one. */
   previousScore?: number | null;
+  /** Start a new call with the same question. Omit to hide the button (for example while a call is live). */
+  onRetry?: () => void;
   /** Footer line. Omit to show none. */
   saved?: string;
 }) {
@@ -237,6 +240,15 @@ export function ResultView({
             <summary>Masked transcript</summary>
             <p>{a.redacted_transcript}</p>
           </details>
+        </div>
+      )}
+      {onRetry && (
+        <div className="retry-row">
+          <button className="voice" type="button" onClick={onRetry}>
+            <MiniOrb />
+            Try this question again
+          </button>
+          <span>Same question, new call. Use the notes above.</span>
         </div>
       )}
       {saved && (

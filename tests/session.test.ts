@@ -108,7 +108,17 @@ describe("startSession", () => {
     const { deps } = setup();
     const r = await startSession(deps);
     expect(r.status).toBe(200);
-    expect(r.body).toEqual({ signedUrl: "wss://example.test/signed", question: question.text, pastGaps: "", baseline: true });
+    expect(r.body).toEqual({ signedUrl: "wss://example.test/signed", question: question.text, questionId: question.id, pastGaps: "", baseline: true });
+  });
+
+  it("asks the same question again when its ID is given, and ignores an unknown ID", async () => {
+    const { deps, store } = setup();
+    await store.save(makeRecord({ id: "s1", createdAt: daysAgo(1), questionId: question.id }));
+    const again = (await startSession(deps, undefined, question.id)).body as { question: string; questionId: string };
+    expect(again.question).toBe(question.text);
+    expect(again.questionId).toBe(question.id);
+    const unknown = (await startSession(deps, undefined, "not-a-question")).body as { question: string };
+    expect(unknown.question).not.toBe(question.text); // the usual pick: a question not asked yet
   });
 
   it("second session: last session's probed gaps, not baseline, a question not asked yet", async () => {

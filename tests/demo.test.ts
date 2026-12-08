@@ -155,7 +155,12 @@ describe("demo cap", () => {
 describe("demo start", () => {
   it("asks the demo question, sends no past gaps and no baseline flag", async () => {
     const { deps } = demoDeps();
-    expect((await startSession(deps)).body).toEqual({ signedUrl: "wss://example.test/s", question: demoQ.text, pastGaps: "", baseline: false });
+    expect((await startSession(deps)).body).toEqual({ signedUrl: "wss://example.test/s", question: demoQ.text, questionId: demoQ.id, pastGaps: "", baseline: false });
+  });
+  it("ignores a question ID: the demo question is fixed on its agent", async () => {
+    const { deps } = demoDeps();
+    const other = guide.questions.find((q) => q.id !== demoQ.id)!;
+    expect(((await startSession(deps, undefined, other.id)).body as { question: string }).question).toBe(demoQ.text);
   });
   it("uses the demo agent, not the local one", async () => {
     const { deps, calls } = demoDeps();
