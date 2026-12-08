@@ -29,7 +29,10 @@ function Dial({ score }: { score: number }) {
     <div className="dial">
       <svg viewBox="0 0 120 120" aria-hidden="true">
         <circle cx="60" cy="60" r="52" className="track" />
-        <circle cx="60" cy="60" r="52" className="fill" pathLength={100} strokeDasharray={`${score} 100`} />
+        {/* A round cap on a very short arc draws a blob, so short arcs get a flat end and 0 draws nothing. */}
+        {score > 0 && (
+          <circle cx="60" cy="60" r="52" className="fill" pathLength={100} strokeDasharray={`${score} 100`} strokeLinecap={score < 12 ? "butt" : "round"} />
+        )}
         <line x1="60" y1="2" x2="60" y2="16" className="tick" transform={`rotate(${PASS_AT * 3.6} 60 60)`} />
       </svg>
       <div className="n">
