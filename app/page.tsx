@@ -1,5 +1,5 @@
 "use client";
-// The chat UI (T6). A thread, the orb above the message box while the call is live, a one-line
+// The chat UI (T6). A thread, the orb above the message box while the call is live, a stacked step
 // progress message while scoring, and the scorecard as the last message. Same routes as T3.
 // The browser only ever sends a conversation ID to the server; transcript text stays here for display.
 import { ConversationProvider, useConversation } from "@elevenlabs/react";
@@ -64,16 +64,20 @@ const I = {
   check: "M4.5 10.5l3.5 3.5 7.5-8",
 };
 
+/** One row per step, stacked. Done rows get a check, the current row a spinner and a shimmer, later rows stay muted.
+ * A row's class change replays its CSS entry animation, so each step slides in as it starts. */
 function Progress({ step }: { step: number }) {
+  const said = `Scoring progress: step ${step + 1} of ${STEPS.length}, ${STEPS[step].toLowerCase()}`;
   return (
-    <div className="agent-line" role="status" aria-label={`Scoring progress: step ${step + 1} of ${STEPS.length}, ${STEPS[step].toLowerCase()}`}>
-      <ol>
+    <div className="agent-steps" role="status" aria-label={said}>
+      <span className="sr-only">{said}</span>
+      <ol aria-hidden="true">
         {STEPS.map((label, i) => {
           const cls = i < step ? "done" : i === step ? "now" : "todo";
           return (
-            <li key={label} className={cls} aria-hidden="true">
+            <li key={label} className={cls}>
               <span className="ic">{cls === "done" && <Icon d={I.check} size={9} />}</span>
-              <span className={cls === "now" ? "lbl" : undefined}>{label}</span>
+              <span className="lbl">{label}</span>
             </li>
           );
         })}

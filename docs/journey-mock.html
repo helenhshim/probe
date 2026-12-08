@@ -174,20 +174,22 @@ main{padding:32px 36px 110px}
 .list .ic{width:26px;height:26px;border-radius:50%;background:var(--strong);display:grid;place-items:center;color:var(--ink)}
 .row-end{display:flex;justify-content:flex-end;gap:8px}
 
-/* agent progress line */
-.agent-line{display:flex;align-items:center;flex-wrap:nowrap;gap:5px;font-size:12px;white-space:nowrap;color:var(--muted)}
-.agent-line .st{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
-.agent-line .done{color:var(--body)}
-.agent-line .now{color:var(--ink);font-weight:500}
-.agent-line .todo{color:var(--muted-soft)}
-.agent-line .ic{width:14px;height:14px;border-radius:50%;display:grid;place-items:center;flex:none}
-.agent-line .done .ic{background:var(--ink);color:#fff}
-.agent-line .now .ic{border:2px solid #e7e0f3;border-top-color:#8b7bbf;animation:spin .8s linear infinite}
-.agent-line .todo .ic{border:1.5px solid var(--hair-strong)}
-.agent-line .sep{color:var(--hair-strong);flex:none}
-.agent-line .now .lbl{background:linear-gradient(90deg,var(--ink) 40%,#a8a29e 50%,var(--ink) 60%);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shimmer 1.8s linear infinite}
-@keyframes shimmer{from{background-position:100% 0}to{background-position:0 0}}
-@media (prefers-reduced-motion:reduce){.agent-line .now .ic,.agent-line .now .lbl{animation:none}.agent-line .now .lbl{color:var(--ink);background:none}}
+/* agent progress: one row per step, stacked. Motion is transform and opacity only. */
+.agent-steps{font-size:12.5px;line-height:18px;color:var(--muted)}
+.agent-steps .st{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.agent-steps .st+.st{margin-top:5px}
+.agent-steps .done{color:var(--body)}
+.agent-steps .now{color:var(--ink);font-weight:500;animation:step-in 320ms cubic-bezier(.2,.8,.2,1) both}
+.agent-steps .todo{opacity:.55;color:var(--muted-soft)}
+.agent-steps .ic{width:14px;height:14px;border-radius:50%;display:grid;place-items:center;flex:none}
+.agent-steps .done .ic{background:var(--ink);color:#fff}
+.agent-steps .now .ic{border:2px solid #e7e0f3;border-top-color:#8b7bbf;animation:spin .8s linear infinite}
+.agent-steps .todo .ic{border:1.5px dashed var(--hair-strong)}
+.agent-steps .now .lbl{position:relative;overflow:hidden;display:inline-block}
+.agent-steps .now .lbl::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent 0%,rgb(255 255 255/.8) 50%,transparent 100%);transform:translateX(-100%);animation:sheen 1.8s ease-in-out infinite}
+@keyframes step-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@keyframes sheen{to{transform:translateX(100%)}}
+@media (prefers-reduced-motion:reduce){.agent-steps .now,.agent-steps .now .ic,.agent-steps .now .lbl::after{animation:none}.agent-steps .now .lbl::after{display:none}.agent-steps .now .ic{border-top-color:#e7e0f3;background:#8b7bbf}}
 
 /* result message */
 .res{flex:1;min-width:0}
@@ -460,11 +462,11 @@ td{padding:7px 8px 7px 0;border-top:1px solid var(--hair);vertical-align:top}
         <div class="msg ai"><span class="mini"></span><div>Thanks, that's everything I wanted to ask.</div></div>
         <div class="msg ai">
           <div class="orb-wrap" data-state="thinking" style="--size:20px"><div class="orb"></div></div>
-          <div class="agent-line" role="status" aria-label="Scoring progress: step 3 of 5, scoring your answer">
-            <span class="st done"><span class="ic"><svg width="9" height="9"><use href="#i-check"/></svg></span>Got transcript</span><svg class="sep" width="11" height="11"><use href="#i-chev"/></svg>
-            <span class="st done"><span class="ic"><svg width="9" height="9"><use href="#i-check"/></svg></span>Masked contacts</span><svg class="sep" width="11" height="11"><use href="#i-chev"/></svg>
-            <span class="st now"><span class="ic"></span><span class="lbl">Scoring answer</span></span><svg class="sep" width="11" height="11"><use href="#i-chev"/></svg>
-            <span class="st todo"><span class="ic"></span>Masking names</span><svg class="sep" width="11" height="11"><use href="#i-chev"/></svg>
+          <div class="agent-steps" role="status" aria-label="Scoring progress: step 3 of 5, scoring answer">
+            <span class="st done"><span class="ic"><svg width="9" height="9"><use href="#i-check"/></svg></span>Got transcript</span>
+            <span class="st done"><span class="ic"><svg width="9" height="9"><use href="#i-check"/></svg></span>Masked contacts</span>
+            <span class="st now"><span class="ic"></span><span class="lbl">Scoring answer</span></span>
+            <span class="st todo"><span class="ic"></span>Masking names</span>
             <span class="st todo"><span class="ic"></span>Deleting call</span>
           </div>
         </div>
@@ -477,7 +479,7 @@ td{padding:7px 8px 7px 0;border-top:1px solid var(--hair);vertical-align:top}
     </div></div>
   </div>
   <div class="note">
-    <h4>What you see</h4><ul><li>One progress line in the thread, like an agent showing its steps: checks for done, a spinner and shimmer on the current step, grey for what's next.</li><li>The big orb is gone; a tiny one spins beside the line.</li></ul>
+    <h4>What you see</h4><ul><li>A stacked list of steps in the thread, like an agent showing its work: one row per step, a check for done, a spinner and shimmer on the current step, muted rows for what's next. Each row slides in as its step starts.</li><li>The big orb is gone; a tiny one spins beside the list.</li></ul>
     <h4>Behind it</h4><ul><li><code>POST /api/session/finish</code>: fetch, redact, one Claude call, redact names, delete the call, save (locally).</li></ul>
   </div>
 </section>
