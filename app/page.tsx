@@ -9,6 +9,7 @@ import { scoreOf } from "../core/result";
 import type { GapTrend } from "../core/pastGaps";
 import { echoKey, forAgent } from "../core/typed";
 import type { GapId, SessionRecord } from "../core/schema";
+import { ConfirmDialog } from "./components/ConfirmDialog";
 import { ConsentSheet } from "./components/ConsentSheet";
 import { MiniOrb, Orb, type OrbState } from "./components/Orb";
 import { ResultView } from "./components/ResultView";
@@ -64,6 +65,7 @@ const I = {
   trash: "M4 6h12M8 6V4h4v2M6 6l.8 10.5h6.4L14 6",
   menu: "M3 5.5h14M3 10h14M3 14.5h14",
   check: "M4.5 10.5l3.5 3.5 7.5-8",
+  close: "M5 5l10 10M15 5L5 15",
 };
 
 /** One row per step, stacked. Done rows get a check, the current row a spinner and a shimmer, later rows stay muted.
@@ -100,6 +102,10 @@ function Interview() {
   const [historyOn, setHistoryOn] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [sideOpen, setSideOpen] = useState(false);
+  /** Which destructive action is waiting for a yes: one session (its id) or all of them. */
+  const [confirming, setConfirming] = useState<{ kind: "one"; id: string } | { kind: "all" } | null>(null);
+  const menuBtn = useRef<HTMLButtonElement>(null);
+  const sideRef = useRef<HTMLElement>(null);
   const [starting, setStarting] = useState(false);
   // The server decides the mode (APP_MODE). null until /api/config answers, then Start unlocks.
   const [mode, setMode] = useState<"local" | "demo" | null>(null);
@@ -132,6 +138,22 @@ function Interview() {
   }, []);
 
   useEffect(() => () => window.clearTimeout(noReplyTimer.current), []);
+
+  // Phone drawer: focus moves into it on open and back to the menu button on close; Esc closes it.
+  const drawerWasOpen = useRef(false);
+  useEffect(() => {
+    if (sideOpen) {
+      drawerWasOpen.current = true;
+      sideRef.current?.focus(); // the drawer itself, so Tab goes straight into it without a ring on its first button
+      const onKey = (e: KeyboardEvent) => e.key === "Escape" && setSideOpen(false);
+      window.addEventListener("keydown", onKey);
+      return () => window.removeEventListener("keydown", onKey);
+    }
+    if (drawerWasOpen.current) {
+      drawerWasOpen.current = false;
+      menuBtn.current?.focus();
+    }
+  }, [sideOpen]);
 
   useEffect(() => {
     let alive = true;
@@ -331,7 +353,6 @@ function Interview() {
   }
 
   async function clearAll() {
-    if (!window.confirm("Delete all saved sessions? This can't be undone.")) return;
     const r = await fetch("/api/history", { method: "DELETE" });
     if (!r.ok) setHistoryError(await readError(r));
     else {
@@ -373,10 +394,15 @@ function Interview() {
     <div className={`app${historyOn ? " has-side" : ""}`}>
       <a className="skip" href="#composer">Skip to message box</a>
       {historyOn && (
-        <nav className={`side${sideOpen ? " open" : ""}`} aria-label="Past sessions" id="side">
-          <button className="new" type="button" onClick={newInterview} disabled={busy}>
-            <Icon d={I.plus} /> New interview
-          </button>
+        <nav className={`side${sideOpen ? " open" : ""}`} aria-label="Past sessions" id="side" ref={sideRef} tabIndex={-1}>
+          <div className="side-top">
+            <button className="new" type="button" onClick={newInterview} disabled={busy}>
+              <Icon d={I.plus} /> New interview
+            </button>
+            <button className="ibtn side-close" type="button" aria-label="Close past sessions" onClick={() => setSideOpen(false)}>
+              <Icon d={I.close} size={16} />
+            </button>
+          </div>
           <h2>Last sessions</h2>
           {history.length === 0 ? (
             <p className="side-note">None yet.</p>
@@ -400,16 +426,17 @@ function Interview() {
           )}
           {historyError && <p className="side-note" role="alert" style={{ color: "var(--err)" }}>{historyError}</p>}
           {history.length > 0 && (
-            <button className="clear" type="button" onClick={() => void clearAll()} disabled={busy}>Clear all sessions</button>
+            <button className="clear" type="button" onClick={() => setConfirming({ kind: "all" })} disabled={busy}>Clear all sessions</button>
           )}
         </nav>
       )}
+      {historyOn && sideOpen && <div className="scrim" aria-hidden="true" onClick={() => setSideOpen(false)} />}
 
-      <main className="col" id="main">
+      <main className="col" id="main" inert={sideOpen || undefined}>
         <header className="top">
           <div className="top-l">
             {historyOn && (
-              <button className="ibtn menu-btn" type="button" aria-label="Past sessions" aria-expanded={sideOpen} aria-controls="side" onClick={() => setSideOpen((o) => !o)}>
+              <button className="ibtn menu-btn" type="button" ref={menuBtn} aria-label="Past sessions" aria-expanded={sideOpen} aria-controls="side" onClick={() => setSideOpen((o) => !o)}>
                 <Icon d={I.menu} size={18} />
               </button>
             )}
@@ -423,7 +450,7 @@ function Interview() {
             {!live && !scoring && !result && !viewing && mode === "local" && <span className="chip opt">Local, {Math.round(limitSec / 60)} min</span>}
             {!live && !scoring && !result && !viewing && mode === "demo" && <span className="chip opt">Demo, {Math.round(limitSec / 60)} min</span>}
             {viewing && (
-              <button className="ibtn" type="button" aria-label="Delete this session" onClick={() => void remove(viewing.session.id)}>
+              <button className="ibtn" type="button" aria-label="Delete this session" title="Delete this session" onClick={() => setConfirming({ kind: "one", id: viewing.session.id })}>
                 <Icon d={I.trash} />
               </button>
             )}
@@ -436,10 +463,10 @@ function Interview() {
             <div className="empty">
               <Orb state="idle" size={110} />
               <h2>Practice an answer out loud</h2>
-              <p>One behavioral question. Up to two follow-ups aimed at what your answer leaves out. Then the one thing to fix.</p>
-              <ul className="sugs">
-                <li className="sug"><small>Skip the result and it asks</small>How did you measure it?</li>
-                <li className="sug"><small>Blur who decided and it asks</small>What did you personally decide?</li>
+              <p>One behavioral question. Up to two follow-ups aimed at what your answer leaves out. Then a score out of 100 and the exact spots your answer fell short.</p>
+              <ul className="sugs" aria-label="Examples of follow-ups">
+                <li className="sug">Skip the result, and it asks <q>How did you measure it?</q></li>
+                <li className="sug">Blur who decided, and it asks <q>What did you personally decide?</q></li>
               </ul>
             </div>
           ) : (
@@ -564,6 +591,23 @@ function Interview() {
             "Voice by ElevenLabs. Scored by Anthropic. Only masked text is saved, on this laptop."
           )}
         </div>
+        {confirming && (
+          <ConfirmDialog
+            title={confirming.kind === "all" ? "Delete all saved sessions?" : "Delete this session?"}
+            body={
+              confirming.kind === "all"
+                ? "Every saved session is removed from this laptop. This can't be undone."
+                : "Its score, notes and masked transcript are removed from this laptop. This can't be undone."
+            }
+            confirmLabel={confirming.kind === "all" ? "Delete all" : "Delete"}
+            onClose={() => setConfirming(null)}
+            onConfirm={() => {
+              const c = confirming;
+              setConfirming(null);
+              void (c.kind === "all" ? clearAll() : remove(c.id));
+            }}
+          />
+        )}
         {consentOpen && (
           <ConsentSheet
             privacyUrl={privacyUrl}

@@ -2,6 +2,22 @@
 // Plain inline styles only: next/og supports a subset of CSS (flex, gradients, box-shadow).
 import { ImageResponse } from "next/og";
 
+/** The orb's colors. Each fades to its own clear version: next/og blends plain "transparent" through black. */
+export const ORB_BACKGROUND =
+  "radial-gradient(circle at 28% 30%, rgba(167,229,211,1) 0%, rgba(167,229,211,0) 58%), radial-gradient(circle at 74% 30%, rgba(200,184,224,1) 0%, rgba(200,184,224,0) 58%), radial-gradient(circle at 60% 78%, rgba(244,197,168,1) 0%, rgba(244,197,168,0) 60%), radial-gradient(circle at 22% 76%, rgba(168,200,232,1) 0%, rgba(168,200,232,0) 55%), #eeeae6";
+
+/** The orb alone on a clear background, for the tab icon and the home-screen icon. */
+export function orbIcon(px: number): ImageResponse {
+  return new ImageResponse(
+    (
+      <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <div style={{ width: px * 0.94, height: px * 0.94, borderRadius: 9999, background: ORB_BACKGROUND }} />
+      </div>
+    ),
+    { width: px, height: px },
+  );
+}
+
 export const OG_SIZE = { width: 1200, height: 630 };
 export const OG_ALT = "Probe: practice a behavioral answer out loud. A voice interviewer probes what your story leaves out, then scores it.";
 
@@ -28,8 +44,7 @@ export function shareCard(): ImageResponse {
             flexShrink: 0,
             borderRadius: 9999,
             background:
-              // Fade each color to its own clear version: next/og blends plain "transparent" through black.
-              "radial-gradient(circle at 28% 30%, rgba(167,229,211,1) 0%, rgba(167,229,211,0) 58%), radial-gradient(circle at 74% 30%, rgba(200,184,224,1) 0%, rgba(200,184,224,0) 58%), radial-gradient(circle at 60% 78%, rgba(244,197,168,1) 0%, rgba(244,197,168,0) 60%), radial-gradient(circle at 22% 76%, rgba(168,200,232,1) 0%, rgba(168,200,232,0) 55%), #eeeae6",
+              ORB_BACKGROUND,
             boxShadow: "inset 0 -18px 40px rgba(255,255,255,0.55), inset 0 10px 30px rgba(255,255,255,0.6), 0 30px 60px rgba(124,111,176,0.18)",
           }}
         />
