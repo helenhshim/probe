@@ -17,7 +17,7 @@ const AGENT = "agent_test_1";
 const CONV = "conv_test_1";
 const ENV = { APP_MODE: "local", ELEVENLABS_API_KEY: "xi-test", ELEVENLABS_LOCAL_AGENT_ID: AGENT, SENSITIVE_TERMS: "Acme Robotics" };
 
-const crit = (level: "strong" | "partial" | "missing") => ({ level, evidence: level === "missing" ? "" : "I chose a staged rollout", why: "Plain reason." });
+const crit = (level: "strong" | "partial" | "missing") => ({ level, evidence: level === "missing" ? "" : "I chose a staged rollout", why: "Plain reason.", rewrite: level === "strong" ? "" : "Say what you gave up." });
 const OUTPUT: ScoreOutput = {
   summary: "Dana Whitfield came up. Lead with the result next time.",
   answers: [

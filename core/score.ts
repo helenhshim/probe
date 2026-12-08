@@ -33,7 +33,7 @@ ${renderRubric(guide)}
 How to grade:
 - Return exactly one entry in "answers", for the question asked. Grade headline, clarity and structure on the candidate's main answer (before the first follow-up). Grade approach, result, own_decision and tradeoff on the main answer plus the follow-up answers. Length is graded by code, so it is not in your output.
 - Judge the answer against what the question tests (given with the question). An answer that tells a good story but doesn't answer the question asked is at best partial on headline.
-- For each criterion in "criteria": "level"; "evidence", a short quote of at most 25 words copied from the transcript that shows the level ("" when missing); and "why", one plain sentence.
+- For each criterion in "criteria": "level"; "evidence", a short quote of at most 25 words copied word for word from the candidate's own lines (never the interviewer's) that shows the level ("" when missing); "why", one plain sentence; and "rewrite", for partial or missing only, one or two sentences the candidate could have said instead at that point, in their voice and built from their own story ("" when strong). Keep placeholders like [NUM%] in a rewrite; never invent a number.
 - "par": which of problem, action and result the main answer covers.
 - "metric": whether the candidate named a measurable result, and its type. Numbers in the transcript are already masked as [NUM], [NUM%] and [NUM$]; a placeholder still counts as a metric.
 - "suggested_headline": one or two sentences the candidate could have opened with, built from their own words and outcome, that answer the question asked. Keep placeholders like [NUM%] as they are.
@@ -123,7 +123,13 @@ export function buildRecord(args: {
   const computed = answerMetrics(turns, callEndSec);
   const transcript = redactPass2(transcriptForScoring(turns, sensitiveTerms), names);
   const length = lengthCriterion(computed, guide.length_target);
-  const redactCriterion = (c: CriterionScore): CriterionScore => ({ ...c, evidence: model(c.evidence), why: model(c.why) });
+  const redactCriterion = (c: CriterionScore): CriterionScore => {
+    const { rewrite, ...rest } = c;
+    const out: CriterionScore = { ...rest, evidence: model(c.evidence), why: model(c.why) };
+    // Only gaps keep a rewrite; "" (strong) or a missing field is dropped so the record stays small.
+    if (rewrite && c.level !== "strong") out.rewrite = model(rewrite);
+    return out;
+  };
 
   const answers = output.answers.slice(0, 1).map((a) => {
     const criteria = Object.fromEntries(

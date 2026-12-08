@@ -5,6 +5,7 @@
 import { ConversationProvider, useConversation } from "@elevenlabs/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { hasConsent, saveConsent } from "../core/consent";
+import { scoreOf } from "../core/result";
 import type { GapTrend } from "../core/pastGaps";
 import { echoKey, forAgent } from "../core/typed";
 import type { GapId, SessionRecord } from "../core/schema";
@@ -352,6 +353,11 @@ function Interview() {
     setSideOpen(false);
   }
 
+  /** The score of the newest saved session older than this one (history is newest first). Demo mode has no history. */
+  const previousScore = (r: SessionRecord): number | null => {
+    const prev = history.find((h) => h.session.id !== r.session.id && h.session.created_at < r.session.created_at && h.answers[0]);
+    return prev ? scoreOf(prev.answers[0]) : null;
+  };
   const busy = live || scoring;
   const status = scoring ? (
     <>Scoring <b>your answer</b></>
@@ -481,7 +487,7 @@ function Interview() {
                   <ResultView
                     record={result.record}
                     baseline={result.baseline}
-                    trends={result.trends}
+                    previousScore={previousScore(result.record)}
                     saved={
                       result.vendorDeleted
                         ? mode === "demo" ? "Nothing was saved. The call was deleted at ElevenLabs." : "Saved to the history file on this laptop, masked. The call was deleted at ElevenLabs."
@@ -493,7 +499,7 @@ function Interview() {
               {viewing && (
                 <div className="msg ai" aria-label="Past session">
                   <MiniOrb />
-                  <ResultView record={viewing} saved="Saved on this laptop, masked." />
+                  <ResultView record={viewing} previousScore={previousScore(viewing)} saved="Saved on this laptop, masked." />
                 </div>
               )}
               <div ref={bottom} />

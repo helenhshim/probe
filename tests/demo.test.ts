@@ -13,7 +13,7 @@ import { NullStore } from "../store/NullStore";
 import type { ScoreOutput } from "../core/schema";
 import { NOW, SAMPLE_CALL_END } from "./fixtures";
 
-const crit = (level: "strong" | "partial" | "missing") => ({ level, evidence: level === "missing" ? "" : "I decided to pause", why: "Plain reason." });
+const crit = (level: "strong" | "partial" | "missing") => ({ level, evidence: level === "missing" ? "" : "I decided to pause", why: "Plain reason.", rewrite: level === "strong" ? "" : "Say what you gave up." });
 const OUTPUT: ScoreOutput = {
   summary: "Lead with the result next time.",
   answers: [

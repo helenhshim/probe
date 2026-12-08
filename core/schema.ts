@@ -39,23 +39,38 @@ export const CriterionScore = z.object({
   evidence: z.string(),
   /** One plain sentence. */
   why: z.string(),
+  /** What the candidate could have said instead, in their voice. Absent when strong, for length, and in records saved before it existed. */
+  rewrite: z.string().optional(),
 });
 export type CriterionScore = z.infer<typeof CriterionScore>;
 
+/** What Claude returns per criterion: rewrite is always present, "" when strong. */
+export const ModelCriterion = CriterionScore.extend({ rewrite: z.string() });
+export type ModelCriterion = z.infer<typeof ModelCriterion>;
+
 /** The 7 criteria Claude grades. Fixed keys, so the output must grade each exactly once. */
 export const ModelCriteria = z.object({
+  headline: ModelCriterion,
+  clarity: ModelCriterion,
+  structure: ModelCriterion,
+  approach: ModelCriterion,
+  result: ModelCriterion,
+  own_decision: ModelCriterion,
+  tradeoff: ModelCriterion,
+});
+export const MODEL_GRADED_IDS = Object.keys(ModelCriteria.shape) as Exclude<GapId, "length">[];
+
+/** All 8 criteria as stored. Code grades length from the metrics. Older records have no rewrite, so it stays optional here. */
+export const Criteria = z.object({
   headline: CriterionScore,
   clarity: CriterionScore,
   structure: CriterionScore,
+  length: CriterionScore,
   approach: CriterionScore,
   result: CriterionScore,
   own_decision: CriterionScore,
   tradeoff: CriterionScore,
 });
-export const MODEL_GRADED_IDS = Object.keys(ModelCriteria.shape) as Exclude<GapId, "length">[];
-
-/** All 8 criteria. Code grades length from the metrics. */
-export const Criteria = ModelCriteria.extend({ length: CriterionScore });
 export type Criteria = z.infer<typeof Criteria>;
 
 /** What Claude returns for one answer. Code fills in everything else. */
