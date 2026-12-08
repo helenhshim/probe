@@ -8,7 +8,7 @@ const guide = loadGuide();
 const question = guide.questions[0];
 const TERMS = ["Acme Robotics"];
 
-const crit = (level: "strong" | "partial" | "missing", evidence: string, why: string) => ({ level, evidence, why });
+const crit = (level: "strong" | "partial" | "missing", evidence: string, why: string, rewrite = "") => ({ level, evidence, why, rewrite });
 
 const OUTPUT: ScoreOutput = {
   summary: "Dana Whitfield came up a lot. Good structure; lead with the result. Reach dana.w@example.com.",
@@ -20,12 +20,12 @@ const OUTPUT: ScoreOutput = {
       metric: { mentioned: true, type: "currency" },
       criteria: {
         headline: crit("partial", "so at [TERM] I decided to pause the mobile launch", "The outcome comes late."),
-        clarity: crit("strong", "crash rates were [NUM%] on older phones", "Easy to follow."),
+        clarity: crit("strong", "crash rates were [NUM%] on older phones", "Easy to follow.", "A strong criterion should not keep this."),
         structure: crit("strong", "", "Problem, action, result in order."),
         approach: crit("strong", "I chose a staged rollout", "Clear approach."),
         result: crit("strong", "It saved about [NUM$] in support costs", "Concrete result."),
         own_decision: crit("strong", "I decided to pause", "Owns the call."),
-        tradeoff: crit("missing", "", "Never says what Dana Whitfield or Priya gave up."),
+        tradeoff: crit("missing", "", "Never says what Dana Whitfield or Priya gave up.", "Pausing cost Priya two weeks of her release, and I told her why."),
       },
       suggested_headline: "I paused our mobile launch over Priya's objection and a staged rollout saved [NUM$].",
       follow_ups: [{ text: "Why not ship to newer phones first, like Priya suggested?", targeted_gap: "approach" }],
@@ -157,6 +157,20 @@ describe("buildRecord", () => {
     expect(withWords(300).gaps).not.toContain("length");
     expect(withWords(180).criteria.length.level).toBe("partial");
     expect(withWords(180).gaps).toContain("length");
+  });
+
+  it("keeps a masked rewrite for gaps only, and drops it for strong criteria and length", () => {
+    const a = record.answers[0];
+    expect(a.criteria.tradeoff.rewrite).toBe("Pausing cost [PERSON] two weeks of her release, and I told her why.");
+    expect(a.criteria.clarity.rewrite).toBeUndefined();
+    expect(a.criteria.headline.rewrite).toBeUndefined(); // partial with "" rewrite
+    expect(a.criteria.length.rewrite).toBeUndefined();
+  });
+
+  it("still reads a record saved before rewrites existed", () => {
+    const old = JSON.parse(JSON.stringify(record)) as typeof record;
+    delete old.answers[0].criteria.tradeoff.rewrite;
+    expect(() => SessionRecord.parse(old)).not.toThrow();
   });
 
   it("masks names in evidence, reasons and the suggested headline", () => {
