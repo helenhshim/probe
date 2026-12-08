@@ -24,9 +24,10 @@ const WORKLETS = {
 };
 /** Until /api/config answers: the longest call, so the countdown never starts low. The server sends the real value. */
 const DEFAULT_LIMIT_SEC = 900;
-/** Shown while the finish route works. The route is one request, so these steps follow elapsed time, not server events. */
-const STEPS = ["Got transcript", "Masked contacts", "Scoring answer", "Masking names", "Deleting call"];
-const STEP_AT_MS = [0, 1200, 2600];
+/** Shown while the finish route works. Only the steps a user cares about: masking and the vendor delete fold into
+ * "Transcribing" and "Finalizing". The route is one request, so these follow elapsed time, not server events. */
+const STEPS = ["Transcribing", "Scoring answer", "Finalizing"];
+const STEP_AT_MS = [0, 1500];
 /** A typed reply may come back as a user transcript. Skip an echo of the same text seen within this window. */
 const ECHO_WINDOW_MS = 15000;
 /** Spike run 3: one typed turn got no reply. If the interviewer says nothing this long after a typed reply, say so. */
