@@ -237,7 +237,7 @@ Set up by hand in the ElevenLabs dashboard. `npm run print-prompts` renders each
 | Zero Retention Mode | not used | not used | Enterprise-only per general docs, and it removes the transcript GET |
 | Max duration (`conversation_config.conversation.max_duration_seconds`) | 900 | 240 | **[verified 12/5]** range 60 to 7,200 |
 | System prompt override | disabled | disabled | Off by default **[verified 12/5]** |
-| Dynamic variables | `question`, `past_gaps` | none | **[spike]** passing them with a signed URL from the React SDK |
+| Dynamic variables | `question`, `past_gaps` | `question_id` only (a guide question ID) | **[spike]** passing them with a signed URL from the React SDK. The signed-URL call takes no variables, so whatever the browser sends is visitor-controlled; a prompt variable the page doesn't send fails the call |
 | Auth | authentication required; start only with a server-issued signed URL | same | Signed URL **[verified 12/5]**, valid 15 min to start. Setting name, and whether one signed URL can start more than one call **[spike]** |
 | End of call | `end_call` system tool after the 2nd follow-up | same | **[spike]** |
 | Turn-taking | turn timeout and eagerness tuned for 2-minute answers with pauses; skip-turn or backchannel ("mm-hm, go on") if available | same | **[spike]**. The prompt cannot fix interruptions: the model only runs after ElevenLabs decides the turn ended |
@@ -253,7 +253,7 @@ Set up by hand in the ElevenLabs dashboard. `npm run print-prompts` renders each
 5. Don't coach delivery (headline, structure, length) during the call. Those are scored after the call.
 6. After the 2nd follow-up is answered, or if nothing is open, thank the candidate and call `end_call`.
 
-The local prompt includes `{{past_gaps}}` inside a sentence that reads naturally when empty. The demo prompt has no variables, so nothing from the browser can change it.
+The local prompt includes `{{past_gaps}}` inside a sentence that reads naturally when empty. The demo prompt has one variable, `{{question_id}}`: it lists every guide question keyed by ID, asks the one whose ID matches exactly, and falls back to `demo_question_id` for anything else. The value is treated as a lookup key only. The demo's first message is fixed text, and the question is asked on the candidate's first reply.
 
 ## 4. Interview guide (config file)
 
@@ -287,7 +287,7 @@ interviewer_prompt: |-   # prompt v2; {{question}} and {{past_gaps}} stay for El
 
 `when: live` parts are probed in the call; `when: after` parts (headline, structure, length) are scored after it. The loader rejects a guide where these, `probe_order` and the probed gaps don't line up. Prompt v2 carries the probe wording, so there is no separate `probes` map. `strong` and `partial` anchor the grades; missing means neither applies. Length is graded by code, not the model.
 
-Local mode picks the question I haven't answered most recently; demo always uses `demo_question_id`.
+Local mode picks the question I haven't answered most recently. Demo picks one at random per interview, skipping the visitor's last question (kept in their browser), when `DEMO_RANDOM_QUESTIONS=1`; otherwise it uses `demo_question_id`, which is also the agent's fallback.
 
 ## 5. Core and store (the part both phases share)
 
@@ -389,7 +389,7 @@ Claude's output also carries `person_names`, used only for redaction pass 2 and 
 3. Mode comes from `APP_MODE` on the server; history routes return 404 in demo.
 4. Phase 1 binds to `127.0.0.1` only.
 5. `history.json` lives outside the repo; `.gitignore` also covers `*.history.json` and any export folder.
-6. Both agents require auth; only the local agent accepts variables; overrides disabled on both.
+6. Both agents require auth; overrides disabled on both. The local agent takes `question` and `past_gaps`. The demo agent takes only `question_id`, a guide question ID: its prompt holds the question texts and treats the value as a lookup key, and the finish route grades only a question whose ID is in the guide (else 422). Anyone with a signed URL can still send any value, so this bounds what our page sends, not what an attacker can type, which is no more than they could already say in the call.
 7. P2: demo cap enforced by an atomic `INCR`; each conversation ID processed once; max duration enforced by ElevenLabs.
 8. `SENSITIVE_TERMS` only in `.env.local` and Vercel env vars.
 9. Redaction, metrics and pruning tests run with made-up data; repo contains no real session data.

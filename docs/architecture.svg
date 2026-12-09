@@ -61,7 +61,7 @@
   <text x="965" y="174" text-anchor="middle" class="s">interviewer prompt rendered from the guide</text>
   <text x="965" y="190" text-anchor="middle" class="s">asks 1 question, ≤2 follow-ups aimed at missing parts</text>
   <text x="965" y="214" text-anchor="middle" class="s">two agents: local (P1, 900 s, question + past_gaps)</text>
-  <text x="965" y="230" text-anchor="middle" class="s">demo (P2, 240 s, no variables) · auth required · audio off · retention 0</text>
+  <text x="965" y="230" text-anchor="middle" class="s">demo (P2, 240 s, question_id only) · auth required · audio off · retention 0</text>
   <text x="965" y="254" text-anchor="middle" class="s">fallback model: Haiku 4.5 if the pause feels slow</text>
 
   <!-- Browser <-> agent -->
