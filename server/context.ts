@@ -19,5 +19,6 @@ export function realDeps(): Deps {
     now,
     scoreClient: () => new Anthropic(),
     limiter: demo ? redisLimiter({ fetch, env: process.env, now }) : null,
+    random: Math.random,
   };
 }
