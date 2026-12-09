@@ -5,6 +5,7 @@
 import { ConversationProvider, useConversation } from "@elevenlabs/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { hasConsent, saveConsent } from "../core/consent";
+import { readLastQuestion, saveLastQuestion } from "../core/lastQuestion";
 import { passes, scoreOf } from "../core/result";
 import type { GapTrend } from "../core/pastGaps";
 import { echoKey, forAgent } from "../core/typed";
@@ -322,15 +323,16 @@ function Interview() {
     void start(questionId);
   }
 
-  /** `questionId` asks the same guide question again (local only; the server ignores it in the demo). */
+  /** `questionId` asks the same guide question again. The demo also sends its last question, so the next one differs. */
   async function start(questionId?: string) {
     reset();
     setStarting(true);
     try {
+      const lastQuestionId = mode === "demo" ? readLastQuestion(window.localStorage) : undefined;
       const r = await fetch("/api/session/start", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(questionId ? { questionId } : {}),
+        body: JSON.stringify({ ...(questionId ? { questionId } : {}), ...(lastQuestionId ? { lastQuestionId } : {}) }),
       });
       if (!r.ok) {
         if (r.status === 429) {
@@ -340,9 +342,10 @@ function Interview() {
         }
         return setError(await readError(r));
       }
-      const { signedUrl, question: q, pastGaps, baseline } = (await r.json()) as {
+      const { signedUrl, question: q, questionId: qid, pastGaps, baseline } = (await r.json()) as {
         signedUrl: string;
         question: string;
+        questionId: string;
         pastGaps: string;
         baseline: boolean;
       };
@@ -353,8 +356,13 @@ function Interview() {
         return setError(e instanceof DOMException && e.name === "NotAllowedError" ? micHelp() : "Couldn't open the microphone.");
       }
       setBaselineHint(baseline);
-      // The demo agent has no variables, so none are sent. Its question is fixed on the agent.
-      conv.startSession(mode === "demo" ? { signedUrl, ...WORKLETS } : { signedUrl, dynamicVariables: { question: q, past_gaps: pastGaps }, ...WORKLETS });
+      // The demo agent gets only the question ID the server picked; it holds the question texts itself.
+      if (mode === "demo") saveLastQuestion(window.localStorage, qid);
+      conv.startSession(
+        mode === "demo"
+          ? { signedUrl, dynamicVariables: { question_id: qid }, ...WORKLETS }
+          : { signedUrl, dynamicVariables: { question: q, past_gaps: pastGaps }, ...WORKLETS },
+      );
     } catch {
       setError("Couldn't reach the server to start.");
     } finally {

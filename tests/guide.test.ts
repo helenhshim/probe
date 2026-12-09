@@ -4,12 +4,14 @@ import {
   DEFAULT_GUIDE_PATH,
   loadGuide,
   parseGuide,
+  pickDemoQuestion,
   pickQuestion,
   renderFirstMessage,
   renderInterviewerPrompt,
   renderRubric,
 } from "../core/guide";
 import { GAP_IDS } from "../core/schema";
+import { readLastQuestion, saveLastQuestion } from "../core/lastQuestion";
 // @ts-expect-error: plain .mjs spike config, no types
 import { FIRST_MESSAGE, INTERVIEWER_PROMPT } from "../scripts/spike/agent-config.mjs";
 import { daysAgo, makeRecord } from "./fixtures";
@@ -79,5 +81,43 @@ describe("pickQuestion", () => {
     const history = guide.questions.map((q, i) => makeRecord({ id: q.id, questionId: q.id, createdAt: daysAgo(i + 1) }));
     // the last question was answered longest ago
     expect(pickQuestion(guide, "local", history).id).toBe(guide.questions[guide.questions.length - 1].id);
+  });
+});
+
+describe("pickDemoQuestion", () => {
+  const g = loadGuide();
+  const ids = g.questions.map((q) => q.id);
+  it("excludes the last question and uses the injected random source", () => {
+    expect(pickDemoQuestion(g, ids[0], () => 0).id).toBe(ids[1]);
+    expect(pickDemoQuestion(g, ids[0], () => 0.999).id).toBe(ids[ids.length - 1]);
+    for (const last of ids) for (const r of [0, 0.5, 0.999]) expect(pickDemoQuestion(g, last, () => r).id).not.toBe(last);
+  });
+  it("picks from all questions when the last one is missing or unknown, and clamps a bad draw", () => {
+    expect(pickDemoQuestion(g, undefined, () => 0).id).toBe(ids[0]);
+    expect(pickDemoQuestion(g, "nope", () => 0.999).id).toBe(ids[ids.length - 1]);
+    expect(pickDemoQuestion(g, undefined, () => 1).id).toBe(ids[ids.length - 1]);
+    expect(pickDemoQuestion(g, undefined, () => -1).id).toBe(ids[0]);
+  });
+  it("leaves the local least-recently-asked pick as it was", () => {
+    expect(pickQuestion(g, "local", []).id).toBe(ids[0]);
+    expect(pickQuestion(g, "demo").id).toBe(g.demo_question_id);
+  });
+});
+
+describe("last question storage", () => {
+  const box = () => {
+    const m = new Map<string, string>();
+    return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
+  };
+  it("round-trips an ID, rejects junk, and survives blocked storage", () => {
+    const b = box();
+    expect(readLastQuestion(b)).toBeUndefined();
+    saveLastQuestion(b, "prioritization");
+    expect(readLastQuestion(b)).toBe("prioritization");
+    saveLastQuestion(b, "not an id!");
+    expect(readLastQuestion(b)).toBeUndefined();
+    const blocked = { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("blocked"); } };
+    expect(readLastQuestion(blocked)).toBeUndefined();
+    expect(() => saveLastQuestion(blocked, "x")).not.toThrow();
   });
 });

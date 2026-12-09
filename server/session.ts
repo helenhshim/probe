@@ -1,7 +1,7 @@
 // Start and finish logic for a session (TDD sections 6 and 7). Plain functions with injected
 // dependencies, so tests run without the network. The route files only wrap these.
 import { randomUUID } from "node:crypto";
-import { gapLabel, pickQuestion, type Guide } from "../core/guide";
+import { demoFallbackQuestion, findQuestion, gapLabel, pickDemoQuestion, pickQuestion, type Guide } from "../core/guide";
 import { compareGaps, interviewerPastGaps, scoringPastGaps, type GapTrend } from "../core/pastGaps";
 import { parseSensitiveTerms } from "../core/redact";
 import { buildRecord, scoreTranscript, transcriptForScoring, type ScoreClient } from "../core/score";
@@ -32,6 +32,8 @@ export type Deps = {
   scoreClient: () => ScoreClient;
   /** Demo only. Null or missing in demo means "unavailable", never "no cap". */
   limiter?: DemoLimiter | null;
+  /** Demo question pick, a number in [0, 1). Injected so tests are repeatable. Defaults to Math.random. */
+  random?: () => number;
 };
 
 export const LOCAL_LIMIT_SEC = 900;
@@ -48,16 +50,31 @@ export function appMode(env: Deps["env"]): "local" | "demo" {
   return env.APP_MODE === "local" ? "local" : "demo";
 }
 
+/**
+ * Demo only: pick a random question per interview. Off unless set to exactly "1", so a deploy of this
+ * code asks the fallback question until the demo agent reads `question_id` (rollout in the README).
+ */
+export function demoRandomQuestions(env: Deps["env"]): boolean {
+  return env.DEMO_RANDOM_QUESTIONS === "1";
+}
+
 function agentFor(env: Deps["env"]): string | undefined {
   return appMode(env) === "local" ? env.ELEVENLABS_LOCAL_AGENT_ID : env.ELEVENLABS_DEMO_AGENT_ID;
 }
 
+export type StartInput = {
+  /** Ask this guide question again ("Try this question again"). An unknown ID is ignored. */
+  questionId?: unknown;
+  /** Demo: the visitor's last question, from their browser, so the random pick skips it. */
+  lastQuestionId?: unknown;
+};
+
 /**
  * `visitor` is the hashed visitor key from the route (server/visitor.ts). Demo only.
- * `questionId` asks for one guide question again ("Try this question again"). Local only; an
- * unknown ID is ignored and the usual pick applies. The demo agent's question is fixed.
+ * Both IDs in `input` come from the browser: they only ever select a guide question by exact ID,
+ * and anything else is ignored. The reply's `questionId` is what the page passes to the demo agent.
  */
-export async function startSession(d: Deps, visitor?: string, questionId?: unknown): Promise<Reply> {
+export async function startSession(d: Deps, visitor?: string, input: StartInput = {}): Promise<Reply> {
   const key = d.env.ELEVENLABS_API_KEY;
   const agent = agentFor(d.env);
   if (!key || !agent) return err(500, "The ElevenLabs key or agent ID is not set on the server.");
@@ -94,8 +111,11 @@ export async function startSession(d: Deps, visitor?: string, questionId?: unkno
   }
   try {
     const history = await d.store.list();
-    const again = !demo && typeof questionId === "string" ? d.guide.questions.find((q) => q.id === questionId) : undefined;
-    const question = again ?? pickQuestion(d.guide, appMode(d.env), history);
+    const random = demo && demoRandomQuestions(d.env);
+    const again = !demo || random ? findQuestion(d.guide, input.questionId) : undefined;
+    const question =
+      again ??
+      (!demo ? pickQuestion(d.guide, "local", history) : random ? pickDemoQuestion(d.guide, input.lastQuestionId, d.random) : demoFallbackQuestion(d.guide));
     const pastGaps = interviewerPastGaps(history, (g) => gapLabel(d.guide, g));
     const signedUrl = await getSignedUrl(d.fetch, key, agent);
     if (demo) await d.limiter?.record({ starts: 1 });
@@ -149,13 +169,18 @@ export async function finishSession(d: Deps, input: unknown): Promise<Reply> {
       return err(409, "That call is more than 30 minutes old, so it isn't scored.");
     }
 
-    // Local: the question comes from what the server put in the call at start, never from the client.
-    // Demo: the demo agent has no variables, its question is fixed in its prompt.
-    const asked = conv.conversation_initiation_client_data?.dynamic_variables?.question;
-    const question =
-      appMode(d.env) === "demo"
-        ? pickQuestion(d.guide, "demo")
-        : d.guide.questions.find((q) => q.text === asked);
+    // Grade the question the agent actually asked, read from the call's own start data.
+    // Local: the question text the page passed in. Demo: the `question_id` the page passed in, which
+    // the agent looks up in its prompt. A missing ID means the agent asked its fallback question
+    // (a call from a page or agent older than question_id). An unknown ID is never scored.
+    const vars = conv.conversation_initiation_client_data?.dynamic_variables;
+    let question;
+    if (appMode(d.env) === "demo") {
+      const id = vars?.question_id;
+      question = id === undefined || id === null || id === "" ? demoFallbackQuestion(d.guide) : findQuestion(d.guide, id);
+    } else {
+      question = d.guide.questions.find((q) => q.text === vars?.question);
+    }
     if (!question) return err(422, "This call didn't start from a question in the guide, so it isn't scored.");
 
     const turns = mapTranscript(conv.transcript);
