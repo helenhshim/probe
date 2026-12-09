@@ -69,12 +69,33 @@ export function gapLabel(guide: Guide, id: GapId): string {
   return guide.required_parts.find((p) => p.id === id)?.label ?? id;
 }
 
+/** The guide question with this exact ID, or undefined. Takes unknown so callers can pass raw input. */
+export function findQuestion(guide: Guide, id: unknown): Question | undefined {
+  return typeof id === "string" ? guide.questions.find((q) => q.id === id) : undefined;
+}
+
+/** The demo agent's fallback question, asked when its `question_id` variable is missing or unknown. */
+export function demoFallbackQuestion(guide: Guide): Question {
+  return findQuestion(guide, guide.demo_question_id)!;
+}
+
 /**
- * Demo mode always asks the demo question. Local mode asks a question never answered
- * before (in guide order), else the one answered least recently.
+ * Demo: a random guide question, never the visitor's last one. `lastId` comes from the browser,
+ * so it only narrows the pick when it is a real guide ID. `random` returns a number in [0, 1).
+ */
+export function pickDemoQuestion(guide: Guide, lastId: unknown, random: () => number = Math.random): Question {
+  const pool = guide.questions.filter((q) => q.id !== lastId);
+  const from = pool.length ? pool : guide.questions;
+  const i = Math.min(from.length - 1, Math.max(0, Math.floor(random() * from.length)));
+  return from[i];
+}
+
+/**
+ * Demo mode asks the fallback question (use pickDemoQuestion for a random one). Local mode asks
+ * a question never answered before (in guide order), else the one answered least recently.
  */
 export function pickQuestion(guide: Guide, mode: "local" | "demo", history: SessionRecord[] = []): Question {
-  if (mode === "demo") return guide.questions.find((q) => q.id === guide.demo_question_id)!;
+  if (mode === "demo") return demoFallbackQuestion(guide);
   const lastAsked = new Map<string, number>();
   for (const r of history) {
     const t = Date.parse(r.session.created_at);
