@@ -72,7 +72,9 @@ Open http://127.0.0.1:3000, allow the microphone and start a session. Talk throu
 
 ### Run your own hosted demo
 
-The hosted demo is the same app with `APP_MODE=demo` (anything other than `local` counts as demo). It saves nothing, hides the history routes, asks the one demo question from the guide and enforces the daily cap. It needs a second ElevenLabs agent (240 s limit, no prompt variables) and a Redis store for the cap, any Redis with an Upstash-style REST API.
+The hosted demo is the same app with `APP_MODE=demo` (anything other than `local` counts as demo). It saves nothing, hides the history routes, asks a random guide question per interview (never the same one twice in a row) and enforces the daily cap. It needs a second ElevenLabs agent (240 s limit, one prompt variable: `question_id`) and a Redis store for the cap, any Redis with an Upstash-style REST API.
+
+**How the question is chosen.** The demo agent's prompt holds all 7 guide questions, keyed by ID. On each start the server picks one at random, skipping the ID the browser says it asked last, and the page passes only that ID to the agent as `question_id`. Free text never goes to the agent from our page. The agent opens with a fixed greeting and asks the question once you reply, so it never reads a variable aloud. A missing or unknown ID makes the agent ask the fallback question (`demo_question_id` in the guide). After the call, the finish route reads `question_id` back from the call's start data and grades that question: missing means the fallback, unknown means a 422 and no grading.
 
 ```bash
 npm run demo-agent                  # dry run: prints the settings, sends nothing
@@ -85,11 +87,20 @@ npm run build && npm run bundle-check   # checks that no key reached the browser
 | `APP_MODE` | `demo` |
 | `ELEVENLABS_DEMO_AGENT_ID` | Filled in by `npm run demo-agent -- --apply`. |
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | The cap counter. `KV_REST_API_URL` and `KV_REST_API_TOKEN` (the Vercel Marketplace names) also work. If Redis is missing or down, the demo refuses to start calls instead of running uncapped. |
+| `DEMO_RANDOM_QUESTIONS` | `1` turns on the random question per interview. Anything else asks the fallback question every time. Set it only once the demo agent reads `question_id` (rollout below). |
 | `DEMO_DAILY_CAP` | Starts allowed per UTC day. Default 15. The demo agent's own daily call limit is set to the same number. |
 | `DEMO_PER_VISITOR_CAP` | Starts one visitor may use per UTC day. Default 3. Counted per salted hash of the IP address, so the daily cap can't be used up by one person. |
 | `DEMO_IP_SALT` | Secret salt for that hash. Set it to a long random string so the hashes can't be reversed. |
 | `ELEVENLABS_USD_PER_MIN` | Optional, used only by `npm run usage` to estimate voice cost. Depends on your ElevenLabs plan. |
 | `DEMO_PRIVACY_URL`, `DEMO_VIDEO_URL` | Optional. A link to this privacy note for the consent screen, and a walkthrough video link shown when the cap is hit. |
+
+**Rolling out the random question on a live demo.** ElevenLabs fails a call whose prompt names a variable the page didn't send, so the order matters:
+
+1. Deploy this app with `DEMO_RANDOM_QUESTIONS` unset. It still asks the fallback question, and the page starts sending `question_id` (the old agent ignores it).
+2. Run `npm run demo-agent -- --apply`. The read-back should show `variables_in_prompt: ["question_id"]` and no variables in the first message. Do one call to check.
+3. Set `DEMO_RANDOM_QUESTIONS=1` and redeploy.
+
+A browser still holding a page from before step 1 sends no `question_id`, so after step 2 its call fails to start. Reloading the page fixes it.
 
 The page is served with a strict Content Security Policy (a nonce per request, no third-party scripts), and the voice SDK's audio worklets are copied from `node_modules` into `public/elevenlabs/` at build time so the policy needs no `blob:` or `data:` exceptions.
 
@@ -118,7 +129,7 @@ Both vendors handle that data under their own policies, which this project does 
 
 - **Our server** holds your transcript only in memory for the seconds it takes to mask and grade it. The demo uses a store that discards everything.
 - **Redis** holds counts and nothing else: how many interviews were started today, how many your network address has started (stored as a salted hash, never the address itself), daily totals for the owner's cost report (calls, call minutes, grading token counts), and the IDs of calls already graded (so a call is graded once). No content, and every key expires by itself.
-- **Your browser** keeps one flag, saying you accepted this note. It is never sent anywhere.
+- **Your browser** keeps two things: a flag saying you accepted this note, which is never sent anywhere, and the ID of the last question you were asked (such as `prioritization`), which is sent when you start the next interview so you get a different one.
 - **Vercel**, which hosts the app, sees ordinary web requests (such as your IP address and request times) the way any host does.
 - There is no account, no analytics and no tracking cookie. To delete your data there is nothing to delete on our side, and the call at ElevenLabs is deleted automatically as described above.
 

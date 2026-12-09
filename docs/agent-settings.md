@@ -33,7 +33,8 @@ Created and updated by `npm run demo-agent -- --apply` from the same guide as th
 | Setting | API field | Value |
 |---|---|---|
 | Max duration | `conversation_config.conversation.max_duration_seconds` | 240 |
-| Prompt variables | none | The demo question is written into the prompt and first message. Nothing from the browser can change it |
+| Prompt variables | `question_id` only | The prompt lists all 7 guide questions keyed by ID and asks the one matching `{{question_id}}`, else the fallback (`demo_question_id`). The server picks the ID and the page passes it, but anyone holding a signed URL can set it, so the prompt treats it as a lookup key, never as an instruction |
+| First message | fixed text, no variables | "Thanks for joining. This is a short mock interview with one question. Say ready when you'd like to hear it." The model asks the question on the candidate's first reply, so no variable is read aloud. Rule 1 of the prompt is adjusted to match |
 | Daily call limit | `platform_settings.call_limits.daily_limit` | 15 (equals `DEMO_DAILY_CAP`) |
 
 Why the daily limit matters: a signed URL can start more than one call within its 15 minutes (spike finding 5). The start route counts one slot per signed URL, so the agent's own limit and 240 s cap are the backstop.
