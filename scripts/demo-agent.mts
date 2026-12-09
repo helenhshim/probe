@@ -5,7 +5,10 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { loadGuide } from "../core/guide";
 import { dailyCap } from "../server/limiter";
-import { demoAgentBody, type Tts } from "../server/demoAgent";
+import { DEMO_AGENT_VARIABLE, demoAgentBody, type Tts } from "../server/demoAgent";
+
+/** Every {{variable}} named in the text, sorted, so a read-back can check it is only question_id. */
+const variablesIn = (text: string) => [...new Set([...text.matchAll(/\{\{\s*(\w+)\s*\}\}/g)].map((m) => m[1]))].sort();
 
 // The voice is whatever the local agent uses (set in the ElevenLabs dashboard, not in the repo),
 // so the demo and the local app sound the same. Dry runs skip this and send nothing.
@@ -25,6 +28,8 @@ const body = demoAgentBody(loadGuide(), dailyCap(process.env), apply ? await loc
 if (!apply) {
   const { prompt, ...agent } = body.conversation_config.agent.prompt;
   console.log(JSON.stringify({ ...body, conversation_config: { ...body.conversation_config, agent: { ...body.conversation_config.agent, prompt: { ...agent, prompt: `(${prompt.length} chars)` } } } }, null, 2));
+  console.log(`\nVariables in the prompt: ${variablesIn(prompt).join(", ") || "none"}. In the first message: ${variablesIn(body.conversation_config.agent.first_message).join(", ") || "none"}.`);
+  console.log(`The page passes ${DEMO_AGENT_VARIABLE} (a guide question ID). A missing or unknown ID asks the fallback question.`);
   console.log("\nDry run. Add --apply to create or update the agent.");
   process.exit(0);
 }
@@ -57,7 +62,9 @@ const cc = got.conversation_config, ps = got.platform_settings;
 console.log(JSON.stringify({
   llm: cc?.agent?.prompt?.llm,
   max_duration_seconds: cc?.conversation?.max_duration_seconds,
-  variables_in_prompt: /\{\{/.test(`${cc?.agent?.prompt?.prompt}${cc?.agent?.first_message}`),
+  // Expect ["question_id"] in the prompt and none in the first message.
+  variables_in_prompt: variablesIn(String(cc?.agent?.prompt?.prompt ?? "")),
+  variables_in_first_message: variablesIn(String(cc?.agent?.first_message ?? "")),
   auth: ps?.auth?.enable_auth,
   privacy: { record_voice: ps?.privacy?.record_voice, retention_days: ps?.privacy?.retention_days, delete_audio: ps?.privacy?.delete_audio },
   daily_limit: ps?.call_limits?.daily_limit,

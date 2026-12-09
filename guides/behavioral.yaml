@@ -2,6 +2,8 @@
 # Single source of truth for the interviewer prompt, the rubric and the eval's fixed probes.
 # core/guide.ts loads and validates this file.
 version: 3
+# The hosted demo's fallback question: asked when the random pick is off, and by the demo agent
+# when its question_id variable is missing or unknown.
 demo_question_id: conflict_decision
 
 # Each question says what it tests, so the grader judges the answer against the question asked.
