@@ -173,6 +173,14 @@ export async function finishSession(d: Deps, input: unknown): Promise<Reply> {
     // Local: the question text the page passed in. Demo: the `question_id` the page passed in, which
     // the agent looks up in its prompt. A missing ID means the agent asked its fallback question
     // (a call from a page or agent older than question_id). An unknown ID is never scored.
+    const allTurns = mapTranscript(conv.transcript);
+    // Voice minutes are what ElevenLabs bills, so count them for every call of ours that we fetched,
+    // including calls refused below (an unknown question_id is what abuse would look like).
+    if (appMode(d.env) === "demo") {
+      const secs = conv.metadata?.call_duration_secs ?? (allTurns.length ? Math.max(...allTurns.map((t) => t.timeSec)) : 0);
+      await d.limiter?.record({ calls: 1, call_secs: secs });
+    }
+
     const vars = conv.conversation_initiation_client_data?.dynamic_variables;
     let question;
     if (appMode(d.env) === "demo") {
@@ -183,12 +191,8 @@ export async function finishSession(d: Deps, input: unknown): Promise<Reply> {
     }
     if (!question) return err(422, "This call didn't start from a question in the guide, so it isn't scored.");
 
-    const turns = mapTranscript(conv.transcript);
-    // Voice minutes are what ElevenLabs bills, so count them for every call of ours that we fetched.
-    if (appMode(d.env) === "demo") {
-      const secs = conv.metadata?.call_duration_secs ?? (turns.length ? Math.max(...turns.map((t) => t.timeSec)) : 0);
-      await d.limiter?.record({ calls: 1, call_secs: secs });
-    }
+    // Demo: the greeting and the candidate's "ready" come before the question, so they are not the answer.
+    const turns = appMode(d.env) === "demo" ? fromAskedQuestion(allTurns, question.text) : allTurns;
     if (appMode(d.env) === "local") logTiming(turns, toolCallTimes(conv.transcript));
     if (!turns.some((t) => t.role === "candidate")) return err(422, "No answer was heard on this call, so there is nothing to score.");
     const callEndSec = conv.metadata?.call_duration_secs ?? Math.max(...turns.map((t) => t.timeSec));
@@ -247,6 +251,20 @@ export async function finishSession(d: Deps, input: unknown): Promise<Reply> {
   } finally {
     if (!vendorDeleted) await deleteConversation(d.fetch, key, conversationId);
   }
+}
+
+/**
+ * The demo agent greets, waits for the candidate's reply, then asks the question. Keep the call from
+ * the interviewer turn that asks it (it contains the question text), else from the second
+ * interviewer turn. With neither, the question was never asked, so nothing is left to grade.
+ * A call that opened with the question (an agent from before question_id) is kept whole.
+ */
+export function fromAskedQuestion<T extends { role: string; text: string }>(turns: T[], questionText: string): T[] {
+  const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, "").replace(/\s+/g, " ").trim();
+  const q = norm(questionText);
+  let i = turns.findIndex((t) => t.role === "interviewer" && norm(t.text).includes(q));
+  if (i === -1) i = turns.map((t, j) => (t.role === "interviewer" ? j : -1)).filter((j) => j >= 0)[1] ?? -1;
+  return i === -1 ? [] : turns.slice(i);
 }
 
 function failure(e: unknown): Reply {
